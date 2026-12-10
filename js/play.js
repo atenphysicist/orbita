@@ -1,6 +1,7 @@
 // Celular: crear un planeta, lanzarlo como honda y seguir su vida.
-import { db, entrar, escuchar, emitir, oir, cerrar } from './db.js?v=3';
+import { db, entrar, escuchar, oir, cerrar } from './db.js?v=3';
 import { ZONA, ETAPAS, explicar } from './vida.js?v=3';
+import { Vista } from './vista.js?v=3';
 import { R_SOL, trayectoria } from './physics.js?v=3';
 
 const log = (...a) => console.log('[ORBITA]', ...a);
@@ -19,6 +20,7 @@ function ir(pantalla) {
   for (const p of document.querySelectorAll('.pantalla')) p.hidden = p.id !== pantalla;
   scrollTo(0, 0);
   if (pantalla === 'p-lanzar') { ajustarMapa(); reiniciarMapa(); }
+  if (pantalla === 'p-vida') { vista.ajustar(); animar(); }
 }
 
 let relojAviso;
@@ -287,26 +289,68 @@ async function plantar({ vx, vy }) {
 // ---------- 3. Vida ----------
 
 function mostrarVida() {
-  $('bola-vida').style.setProperty('--c', mio.color);
   $('vida-nombre').textContent = mio.name;
   tic();
   mostrarEtapa();
   ir('p-vida');
-  oirVida();
+  abrirCanales();
 }
 
 function mostrarEtapa() {
   const e = ETAPAS[mio.etapa ?? 0];
   $('etapa').textContent = e ? `${e.emoji} Tu planeta tiene ${e.nombre}` : '🌑 Aún no hay vida';
-  $('dato').textContent = e ? e.dato : 'Mantenlo en la zona verde: ahí el agua no se congela ni hierve, y puede nacer la vida.';
 }
 
-let canalVida = null;
-async function oirVida() {
+// Ventana en vivo
+const vista = new Vista($('vivo'), conocer);
+let animando = false;
+
+function animar() {
+  if (animando) return;
+  animando = true;
+  requestAnimationFrame(function cuadro(ms) {
+    if ($('p-vida').hidden || !mio) { animando = false; return; }
+    vista.dibujar(ms / 1000, mio, null);
+    requestAnimationFrame(cuadro);
+  });
+}
+addEventListener('resize', () => { if (!$('p-vida').hidden) vista.ajustar(); });
+
+// Nombre y color de los vecinos
+const pedidos = new Set();
+async function conocer(ids) {
+  const faltan = ids.filter((id) => !pedidos.has(id));
+  if (!faltan.length) return;
+  faltan.forEach((id) => pedidos.add(id));
+  const { data, error } = await db.from('planets').select('id, name, color').in('id', faltan);
+  if (error) { faltan.forEach((id) => pedidos.delete(id)); return; }
+  data.forEach((p) => vista.saber(p));
+}
+
+let sinVerme = 0;
+function alRecibirPos(m) {
+  vista.recibir(m, performance.now() / 1000);
+  if (vista.limites) limites = vista.limites;
+  // Si mi planeta ya no viene en la lista, quizá murió y no nos enteramos
+  if (!mio || vista.tiene(mio.id)) sinVerme = 0;
+  else if (++sinVerme % 12 === 0) ponerseAlDia();
+}
+
+let canales = [], cerrando = Promise.resolve();
+function cerrarCanales() {
+  const viejos = canales.splice(0);
+  if (viejos.length) cerrando = Promise.all(viejos.map(cerrar)).catch(() => {});
+}
+
+async function abrirCanales() {
   const { id } = mio;
   await entrar();
-  if (canalVida) cerrar(canalVida);
-  canalVida = oir(`orbita-vida-${id}`, 'life', ({ planet_id, stage }) => {
+  cerrarCanales();
+  await cerrando; // no se puede reabrir un canal que se está cerrando
+  if (!mio || mio.id !== id || mio.record || canales.length) return;
+  vista.reiniciar();
+  canales.push(oir('orbita', 'pos', alRecibirPos));
+  canales.push(oir(`orbita-vida-${id}`, 'life', ({ planet_id, stage }) => {
     if (!mio || mio.record || String(planet_id) !== String(mio.id)) return;
     if (stage !== 0 && !ETAPAS[stage]) return;
     mio.etapa = stage;
@@ -315,61 +359,13 @@ async function oirVida() {
     vibrar(stage ? [60, 60, 60] : 150);
     if (stage) avisar(`${ETAPAS[stage].emoji} ¡Apareció: ${ETAPAS[stage].nombre}!`, 'bueno');
     else avisar('Tu planeta salió de la zona verde y perdió la vida', 'malo');
-  });
+  }));
 }
 
 function tic() {
   if (mio && !mio.record) $('reloj').textContent = mss(Math.max(0, (Date.now() - mio.nacido) / 1000));
 }
 setInterval(tic, 500);
-
-// Impulso: el joystick elige la dirección y el botón la envía a la pantalla grande.
-const ESPERA = 5000;
-let rumbo = { dx: 0, dy: -1 };
-
-function moverPalanca(px, py) {
-  const d = Math.hypot(px, py);
-  if (d < 10) return;
-  rumbo = { dx: px / d, dy: py / d };
-  const r = Math.min(44, d);
-  $('palanca').style.transform =
-    `translate(${rumbo.dx * r}px, ${rumbo.dy * r}px) rotate(${Math.atan2(py, px)}rad)`;
-}
-moverPalanca(0, -44);
-
-function alMando(e) {
-  const r = $('mando').getBoundingClientRect();
-  moverPalanca(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
-}
-$('mando').addEventListener('pointerdown', (e) => {
-  try { $('mando').setPointerCapture(e.pointerId); } catch { /* da igual */ }
-  alMando(e);
-});
-$('mando').addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') alMando(e); });
-
-let relojImpulso;
-function cargarImpulso(listo) {
-  const b = $('impulso'), barra = $('carga');
-  clearTimeout(relojImpulso);
-  barra.style.transition = 'none';
-  barra.style.width = '0';
-  b.disabled = !listo;
-  if (listo) return;
-  void barra.offsetWidth; // reinicia la animación
-  barra.style.transition = `width ${ESPERA}ms linear`;
-  barra.style.width = '100%';
-  relojImpulso = setTimeout(() => cargarImpulso(true), ESPERA);
-}
-
-$('impulso').onclick = async () => {
-  if (!mio || mio.record) return;
-  cargarImpulso(false);
-  vibrar(40);
-  if (!await emitir('orbita', 'impulse', { planet_id: mio.id, ...rumbo })) {
-    cargarImpulso(true);
-    avisar('No llegó el impulso. Prueba otra vez.', 'malo', 2500);
-  }
-};
 
 // ---------- 4. Muerte ----------
 
@@ -383,8 +379,7 @@ function morir(record) {
 }
 
 function mostrarFin() {
-  if (canalVida) cerrar(canalVida);
-  canalVida = null;
+  cerrarCanales();
   const { survived_seconds: s, cause } = mio.record;
   $('bola-fin').style.setProperty('--c', mio.color);
   $('fin-texto').textContent = `Tu planeta ${mio.name} vivió ${mss(s)} — ${cause}`;

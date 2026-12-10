@@ -269,44 +269,28 @@ body.movil {
 #aviso.bueno { background: #146b45; }
 #aviso.malo { background: #8c2338; }
 
-/* Impulso */
-#p-vida { gap: 10px; }
-#p-vida .bola.viva { width: 90px; height: 90px; }
-#p-vida .reloj { font-size: 60px; }
-
-#mando {
-  position: relative;
-  width: 160px;
-  height: 160px;
-  flex: none;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 210, 122, 0.16), rgba(255, 255, 255, 0.04) 70%);
+/* Ventana en vivo */
+#p-vida { position: fixed; inset: 0; max-width: none; padding: 0; }
+#vivo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
-#palanca {
+.hud {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 72px;
-  height: 72px;
-  margin: -36px;
-  border-radius: 50%;
-  background: #fff;
-  color: #1a1204;
-  font-size: 32px;
-  line-height: 72px;
+  top: calc(env(safe-area-inset-top) + 14px);
+  left: 20px;
+  right: 20px;
   pointer-events: none;
+  text-shadow: 0 1px 8px #000;
 }
-#impulso { position: relative; overflow: hidden; flex: none; touch-action: manipulation; }
-#impulso:disabled { opacity: 1; background: #4a4a5e; color: #cfd6ef; }
-#carga { position: absolute; left: 0; bottom: 0; height: 10px; width: 0; background: var(--sol); }
-
-/* Vida en el planeta */
-#etapa { font-size: 24px; font-weight: 700; color: #8dffbd; }
-#dato { font-size: 17px; line-height: 1.35; color: var(--texto); min-height: 2.7em; }
+.hud h2 { font-size: 24px; }
+.hud .reloj { font-size: 46px; }
+#etapa { font-size: 19px; font-weight: 700; color: #8dffbd; }
 
 .sabias {
   padding: 18px 20px;

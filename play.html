@@ -35,14 +35,12 @@
 
   <!-- 3. Vida -->
   <section id="p-vida" class="pantalla" hidden>
-    <div class="bola viva" id="bola-vida"></div>
-    <h2 id="vida-nombre"></h2>
-    <p class="etiqueta">lleva vivo</p>
-    <p class="reloj" id="reloj">0:00</p>
-    <p id="etapa"></p>
-    <p id="dato"></p>
-    <div id="mando" aria-label="Dirección del impulso"><div id="palanca">➤</div></div>
-    <button class="grande" id="impulso">🚀 Impulso<i id="carga"></i></button>
+    <canvas id="vivo"></canvas>
+    <div class="hud">
+      <h2 id="vida-nombre"></h2>
+      <p class="reloj" id="reloj">0:00</p>
+      <p id="etapa"></p>
+    </div>
   </section>
 
   <!-- 4. Muerte -->

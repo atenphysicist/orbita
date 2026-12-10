@@ -86,3 +86,13 @@ export function oir(canal, evento, fn) {
 }
 
 export const cerrar = (canal) => db.removeChannel(canal);
+
+// Se une a un canal para enviar mensajes seguidos por el WebSocket.
+export function transmisor(canal) {
+  let listo = false;
+  const c = db.channel(canal).subscribe((estado) => {
+    listo = estado === 'SUBSCRIBED';
+    log(`transmisor ${canal}:`, estado);
+  });
+  return (evento, datos) => { if (listo) c.send({ type: 'broadcast', event: evento, payload: datos }); };
+}

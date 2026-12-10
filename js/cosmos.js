@@ -583,6 +583,26 @@ function montarPoderes() {
     lanzar('supernova', mejor);
   });
 }
+// ---------- Posiciones en vivo para los celulares ----------
+
+// Cada envío cuenta una vez por celular que escucha. El plan gratis de Supabase
+// aguanta unos 100 mensajes por segundo: con muchos planetas se envía más lento.
+const MENSAJES_POR_SEGUNDO = 90;
+let transmitir = null, tPos = 0;
+
+function enviarPosiciones(ms) {
+  if (!transmitir) return;
+  const p = [];
+  for (const c of mundo.cuerpos) if (c.id != null) p.push(c.id, Math.round(c.x), Math.round(c.y));
+  const n = p.length / 3;
+  const hz = Math.max(1, Math.min(5, MENSAJES_POR_SEGUNDO / (n + 1)));
+  if (!n || ms - tPos < 1000 / hz) return;
+  tPos = ms;
+  const m = { t: Math.round(ms) / 1000, p, l: [Math.round(mundo.limites.x), Math.round(mundo.limites.y)] };
+  if (mundo.agujeros.length) m.h = mundo.agujeros.flatMap((h) => [Math.round(h.x), Math.round(h.y)]);
+  transmitir('pos', m);
+}
+
 // ---------- Conexión con Supabase ----------
 
 
@@ -612,7 +632,8 @@ async function conectar() {
     },
   };
   if (!DIOS) { tablas.events = poderRemoto; tablas.records = muerteRemota; }
-  m.oir('orbita', 'impulse', impulsar);
+  m.oir('orbita-impulso', 'impulse', impulsar);
+  if (DIOS) transmitir = m.transmisor('orbita');
   cargarPlanetas(m.db);
   // También en cada (re)conexión; "vistos" evita repetidos.
   m.escuchar(tablas, () => cargarPlanetas(m.db));
@@ -683,6 +704,7 @@ function bucle(ms) {
   procesarEventos();
   anotarEstelas(dt);
   dibujar(ms / 1000, dt);
+  enviarPosiciones(ms);
   actualizarContador();
   medir(ms, dt);
 }
