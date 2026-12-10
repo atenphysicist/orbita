@@ -303,3 +303,7 @@ body.movil {
 #impulso { position: relative; overflow: hidden; flex: none; touch-action: manipulation; }
 #impulso:disabled { opacity: 1; background: #4a4a5e; color: #cfd6ef; }
 #carga { position: absolute; left: 0; bottom: 0; height: 10px; width: 0; background: var(--sol); }
+
+/* Vida en el planeta */
+#etapa { font-size: 24px; font-weight: 700; color: #8dffbd; }
+#dato { font-size: 17px; line-height: 1.35; color: var(--texto); min-height: 2.7em; }

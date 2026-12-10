@@ -1,4 +1,5 @@
 // Pantalla grande de ÓRBITA: dibuja el cosmos y corre la simulación.
+import { ZONA, ETAPAS, avanzarVida } from './vida.js?v=2';
 import { Mundo, DT, R_SOL, R_AGUJERO, planetasDePrueba } from './physics.js?v=2';
 
 const DIOS = location.hash === '#dios';
@@ -15,6 +16,7 @@ const mundo = new Mundo();
 const exploradores = new Set(); // user_id de todos los que han plantado
 const vistos = new Set();       // id de los planetas ya agregados
 let hayReales = false;
+let entrar, insertar, emitir;     // llegan de db.js al conectar
 
 // ---------- Planetas ----------
 
@@ -225,6 +227,21 @@ function procesarEventos() {
   }
 }
 
+// ---------- Vida ----------
+
+function evolucionar(dt) {
+  for (const c of mundo.cuerpos) {
+    if (c.escombro) continue;
+    const etapa = avanzarVida(c, dt);
+    if (etapa === null) continue;
+    if (etapa) destello(c.x, c.y, '#6bffa8', 70);
+    if (c.id == null) continue;
+    log(c.nombre, etapa ? `ahora tiene ${ETAPAS[etapa].nombre}` : 'perdió la vida');
+    // Un canal por planeta: el mensaje le llega solo a su dueño
+    if (DIOS) emitir?.(`orbita-vida-${c.id}`, 'life', { planet_id: c.id, stage: etapa });
+  }
+}
+
 // ---------- Dibujo ----------
 
 const LARGO_ESTELA = 64; // puntos (x,y) a ~30 por segundo
@@ -276,6 +293,22 @@ function sprite(img, x, y, r, ang = 0) {
   ctx.rotate(ang);
   ctx.drawImage(img, -r, -r, r * 2, r * 2);
   ctx.restore();
+}
+
+function dibujarZona() {
+  ctx.fillStyle = 'rgba(80,255,150,0.07)';
+  ctx.beginPath();
+  ctx.arc(0, 0, ZONA.max, 0, TAU);
+  ctx.arc(0, 0, ZONA.min, 0, TAU, true);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(80,255,150,0.28)';
+  ctx.lineWidth = 1.5;
+  for (const r of [ZONA.min, ZONA.max]) { ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); }
+  ctx.font = '600 15px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(140,255,190,0.6)';
+  ctx.fillText('ZONA HABITABLE', 0, -ZONA.max + 16);
 }
 
 function dibujarSol(t) {
@@ -341,6 +374,7 @@ function dibujar(t, dt) {
   dibujarEstrellas(t);
 
   ctx.setTransform(escala, 0, 0, escala, cx, cy);
+  dibujarZona();
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
   const tramos = mundo.cuerpos.length > 50 ? 4 : 10;
@@ -361,10 +395,12 @@ function dibujar(t, dt) {
   ctx.fillStyle = 'rgba(238,242,255,0.9)';
   const borde = W / 2 / escala - 170;
   for (const c of mundo.cuerpos) {
-    if (!c.nombre) continue;
+    const emoji = ETAPAS[c.vida?.etapa ?? 0]?.emoji ?? '';
+    if (!c.nombre && !emoji) continue;
+    const letrero = c.nombre && emoji ? `${c.nombre} ${emoji}` : c.nombre || emoji;
     const izq = c.x > borde;
     ctx.textAlign = izq ? 'right' : 'left';
-    ctx.fillText(c.nombre, c.x + (c.r + 9) * (izq ? -1 : 1), c.y);
+    ctx.fillText(letrero, c.x + (c.r + 9) * (izq ? -1 : 1), c.y);
   }
 
   dibujarEfectos(dt);
@@ -514,7 +550,7 @@ function montarPoderes() {
 }
 // ---------- Conexión con Supabase ----------
 
-let entrar, insertar;
+
 
 async function cargarPlanetas(db) {
   const [p, r] = await Promise.all([
@@ -531,7 +567,7 @@ async function cargarPlanetas(db) {
 async function conectar() {
   // Import dinámico: si falla el CDN, el cosmos se sigue viendo.
   const m = await import('./db.js?v=2');
-  ({ entrar, insertar } = m);
+  ({ entrar, insertar, emitir } = m);
   if (DIOS) montarPoderes();
   await entrar();
   const tablas = { planets: (f) => agregarPlaneta(f) };
@@ -586,6 +622,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) noDo
 
 // ---------- Bucle principal ----------
 
+let tAntes = 0;
 let antes = 0, acumulado = 0, cuadros = 0, inicioMedida = 0;
 
 function bucle(ms) {
@@ -600,6 +637,8 @@ function bucle(ms) {
   }
   if (acumulado > DT) acumulado = 0; // equipo muy lento: prefiere ir lento a trabarse
 
+  evolucionar(mundo.t - tAntes);
+  tAntes = mundo.t;
   soltarMeteoritos();
   procesarEventos();
   anotarEstelas(dt);

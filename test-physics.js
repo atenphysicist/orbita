@@ -1,5 +1,6 @@
 // Correr con: node test-physics.js
 import { Mundo, velocidadCircular, planetasDePrueba, radioDeMasa, DT, MAX_CUERPOS, pronostico, trayectoria } from './js/physics.js';
+import { avanzarVida } from './js/vida.js';
 
 let fallas = 0;
 function ok(cond, texto) {
@@ -123,6 +124,16 @@ const simular = (m, s) => { for (let i = 0, n = Math.round(s / DT); i < n; i++) 
   const l = new Mundo();
   for (let i = 0; i < MAX_CUERPOS; i++) l.agregar({ x: 100 + i * 20, y: 0, vx: 0, vy: 0 });
   ok(l.agregar({ x: 1, y: 900, vx: 0, vy: 0, masa: 0.1, escombro: true }) === null && l.eventos.length === 0, 'un escombro nunca saca a un planeta');
+}
+
+// 8. Zona habitable
+{
+  const c = { x: 250, y: 0 }, cambios = [];
+  const pasar = (s) => { for (let i = 0; i < s * 60; i++) { const e = avanzarVida(c, 1 / 60); if (e !== null) cambios.push(e); } };
+  pasar(9); ok(cambios.length === 0, 'vida: nada antes de 10 s');
+  pasar(2); c.x = 400; pasar(3); ok(cambios.join() === '1', 'vida: agua a los 10 s, y salir un rato no la borra');
+  c.x = 250; pasar(45); ok(cambios.join() === '1,2,3,4', 'vida: llega hasta animales');
+  c.x = 400; pasar(10); ok(cambios.join() === '1,2,3,4,0' && c.vida.t === 0, 'vida: se pierde si sale mucho rato');
 }
 
 console.log(fallas ? `\n${fallas} prueba(s) fallaron` : '\nTodo OK');

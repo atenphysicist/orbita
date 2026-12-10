@@ -1,5 +1,6 @@
 // Celular: crear un planeta, lanzarlo como honda y seguir su vida.
-import { db, entrar, escuchar, emitir } from './db.js?v=2';
+import { db, entrar, escuchar, emitir, oir, cerrar } from './db.js?v=2';
+import { ZONA, ETAPAS } from './vida.js?v=2';
 import { R_SOL, pronostico, trayectoria } from './physics.js?v=2';
 
 const log = (...a) => console.log('[ORBITA]', ...a);
@@ -10,7 +11,7 @@ const COLORES = ['#ff5d5d', '#ff9f43', '#ffe066', '#6bff8f', '#4dd6ff', '#6c8cff
 const CLAVE = 'orbita.planeta';
 
 let color = COLORES[Math.floor(Math.random() * COLORES.length)];
-let mio = null; // { id, name, color, nacido, record? }
+let mio = null; // { id, name, color, nacido, etapa?, record? }
 
 // ---------- Pantallas y avisos ----------
 
@@ -192,6 +193,18 @@ function dibujarMapa() {
   ctx.lineWidth = 2;
   for (const r of [R_MIN, 220, 350, R_MAX]) { circulo(0, 0, r); ctx.stroke(); }
 
+  // Zona habitable
+  ctx.fillStyle = 'rgba(80,255,150,0.1)';
+  ctx.beginPath();
+  ctx.arc(0, 0, ZONA.max, 0, TAU);
+  ctx.arc(0, 0, ZONA.min, 0, TAU, true);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(140,255,190,0.75)';
+  ctx.font = '600 30px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('zona habitable', 0, -(ZONA.min + ZONA.max) / 2);
+
   // Sol
   const g = ctx.createRadialGradient(0, 0, R_SOL * 0.6, 0, 0, R_SOL * 4);
   g.addColorStop(0, 'rgba(255,200,110,0.85)');
@@ -275,7 +288,32 @@ function mostrarVida() {
   $('bola-vida').style.setProperty('--c', mio.color);
   $('vida-nombre').textContent = mio.name;
   tic();
+  mostrarEtapa();
   ir('p-vida');
+  oirVida();
+}
+
+function mostrarEtapa() {
+  const e = ETAPAS[mio.etapa ?? 0];
+  $('etapa').textContent = e ? `${e.emoji} Tu planeta tiene ${e.nombre}` : '🌑 Aún no hay vida';
+  $('dato').textContent = e ? e.dato : 'Mantenlo en la zona verde: ahí el agua no se congela ni hierve, y puede nacer la vida.';
+}
+
+let canalVida = null;
+async function oirVida() {
+  const { id } = mio;
+  await entrar();
+  if (canalVida) cerrar(canalVida);
+  canalVida = oir(`orbita-vida-${id}`, 'life', ({ planet_id, stage }) => {
+    if (!mio || mio.record || String(planet_id) !== String(mio.id)) return;
+    if (stage !== 0 && !ETAPAS[stage]) return;
+    mio.etapa = stage;
+    guardar();
+    mostrarEtapa();
+    vibrar(stage ? [60, 60, 60] : 150);
+    if (stage) avisar(`${ETAPAS[stage].emoji} ¡Apareció: ${ETAPAS[stage].nombre}!`, 'bueno');
+    else avisar('Tu planeta salió de la zona verde y perdió la vida', 'malo');
+  });
 }
 
 function tic() {
@@ -343,6 +381,8 @@ function morir(record) {
 }
 
 function mostrarFin() {
+  if (canalVida) cerrar(canalVida);
+  canalVida = null;
   const { survived_seconds: s, cause } = mio.record;
   $('bola-fin').style.setProperty('--c', mio.color);
   $('fin-texto').textContent = `Tu planeta ${mio.name} vivió ${mss(s)} — ${cause}`;
