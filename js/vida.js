@@ -29,3 +29,19 @@ export function avanzarVida(c, dt) {
   if (!sigue || v.t < sigue.t) return null;
   return ++v.etapa;
 }
+
+// Explicación simple de por qué murió un planeta, a partir del texto de "cause".
+const EXPLICACIONES = [
+  ['sol', 'Para orbitar hay que moverse de lado muy rápido: caes hacia el sol, pero siempre pasas de largo. Tu planeta no tenía suficiente velocidad de lado y la gravedad ganó.'],
+  ['vacío', 'Iba más rápido que la velocidad de escape: tanto, que la gravedad del sol ya no pudo traerlo de vuelta. Así salen las naves que viajan a otros mundos.'],
+  ['supernova', 'Una supernova es la explosión de una estrella gigante. Las de verdad fabrican y reparten elementos como el oxígeno que respiras. ¡Somos polvo de estrellas!'],
+  ['agujero', 'En un agujero negro la gravedad es tan fuerte que ni la luz puede salir. Pero no es una aspiradora: solo atrapa lo que se acerca demasiado.'],
+  ['fusionó', 'Cuando dos planetas chocan pueden unirse en uno más grande. Así creció la Tierra, y de un choque enorme nació la Luna.'],
+  ['llenó', 'El cosmos tenía demasiados planetas y le tocó salir al más antiguo.'],
+];
+
+export function explicar(causa = '') {
+  // "se fusionó con Sol" habla de otro planeta: se revisa primero
+  if (/^se fusionó/.test(causa)) return EXPLICACIONES[4][1];
+  return EXPLICACIONES.find(([clave]) => causa.includes(clave))?.[1] ?? '';
+}

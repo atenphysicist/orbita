@@ -1,6 +1,6 @@
 // Celular: crear un planeta, lanzarlo como honda y seguir su vida.
 import { db, entrar, escuchar, emitir, oir, cerrar } from './db.js?v=2';
-import { ZONA, ETAPAS } from './vida.js?v=2';
+import { ZONA, ETAPAS, explicar } from './vida.js?v=2';
 import { R_SOL, pronostico, trayectoria } from './physics.js?v=2';
 
 const log = (...a) => console.log('[ORBITA]', ...a);
@@ -386,6 +386,8 @@ function mostrarFin() {
   const { survived_seconds: s, cause } = mio.record;
   $('bola-fin').style.setProperty('--c', mio.color);
   $('fin-texto').textContent = `Tu planeta ${mio.name} vivió ${mss(s)} — ${cause}`;
+  $('sabias-texto').textContent = explicar(cause);
+  $('sabias').hidden = !$('sabias-texto').textContent;
   $('aviso').className = '';
   ir('p-fin');
 }

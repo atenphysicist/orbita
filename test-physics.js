@@ -1,6 +1,6 @@
 // Correr con: node test-physics.js
 import { Mundo, velocidadCircular, planetasDePrueba, radioDeMasa, DT, MAX_CUERPOS, pronostico, trayectoria } from './js/physics.js';
-import { avanzarVida } from './js/vida.js';
+import { avanzarVida, explicar } from './js/vida.js';
 
 let fallas = 0;
 function ok(cond, texto) {
@@ -135,6 +135,11 @@ const simular = (m, s) => { for (let i = 0, n = Math.round(s / DT); i < n; i++) 
   c.x = 250; pasar(45); ok(cambios.join() === '1,2,3,4', 'vida: llega hasta animales');
   c.x = 400; pasar(10); ok(cambios.join() === '1,2,3,4,0' && c.vida.t === 0, 'vida: se pierde si sale mucho rato');
 }
+
+// 9. Toda causa de muerte tiene explicación
+ok(['cayó al sol', 'escapó al vacío', 'explotó en una supernova', 'se lo tragó un agujero negro',
+  'se fusionó con otro planeta', 'el cosmos se llenó y salió el más antiguo'].every((c) => explicar(c))
+  && new Set(['cayó al sol', 'se fusionó con Girasol'].map(explicar)).size === 2, 'cada muerte tiene su explicación');
 
 console.log(fallas ? `\n${fallas} prueba(s) fallaron` : '\nTodo OK');
 process.exit(fallas ? 1 : 0);

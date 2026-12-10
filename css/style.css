@@ -307,3 +307,12 @@ body.movil {
 /* Vida en el planeta */
 #etapa { font-size: 24px; font-weight: 700; color: #8dffbd; }
 #dato { font-size: 17px; line-height: 1.35; color: var(--texto); min-height: 2.7em; }
+
+.sabias {
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: rgba(255, 210, 122, 0.12);
+  font-size: 19px;
+  line-height: 1.4;
+}
+.sabias strong { display: block; margin-bottom: 6px; color: var(--sol); font-size: 21px; }
