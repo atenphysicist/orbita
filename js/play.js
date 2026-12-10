@@ -1,0 +1,353 @@
+// Celular: crear un planeta, lanzarlo como honda y seguir su vida.
+import { db, entrar, escuchar } from './db.js?v=2';
+import { R_SOL, pronostico, trayectoria } from './physics.js?v=2';
+
+const log = (...a) => console.log('[ORBITA]', ...a);
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2;
+
+const COLORES = ['#ff5d5d', '#ff9f43', '#ffe066', '#6bff8f', '#4dd6ff', '#6c8cff', '#c58bff', '#ff6fb5'];
+const CLAVE = 'orbita.planeta';
+
+let color = COLORES[Math.floor(Math.random() * COLORES.length)];
+let mio = null; // { id, name, color, nacido, record? }
+
+// ---------- Pantallas y avisos ----------
+
+function ir(pantalla) {
+  for (const p of document.querySelectorAll('.pantalla')) p.hidden = p.id !== pantalla;
+  scrollTo(0, 0);
+  if (pantalla === 'p-lanzar') { ajustarMapa(); reiniciarMapa(); }
+}
+
+let relojAviso;
+function avisar(texto, tipo = '', ms = 5000) {
+  const a = $('aviso');
+  a.textContent = texto;
+  a.className = `visible ${tipo}`;
+  clearTimeout(relojAviso);
+  relojAviso = setTimeout(() => (a.className = tipo), ms);
+}
+
+const vibrar = (p) => { try { navigator.vibrate?.(p); } catch { /* iPhone no vibra */ } };
+const mss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function guardar() {
+  try { localStorage.setItem(CLAVE, JSON.stringify(mio)); } catch { /* modo privado */ }
+}
+
+// ---------- 1. Nombre y color ----------
+
+function elegirColor(c) {
+  color = c;
+  for (const b of $('colores').children) b.setAttribute('aria-checked', b.dataset.color === c);
+  $('bola-crear').style.setProperty('--c', c);
+}
+
+const NOMBRES_COLOR = ['rojo', 'naranjo', 'amarillo', 'verde', 'celeste', 'azul', 'morado', 'rosado'];
+COLORES.forEach((c, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.color = c;
+  b.style.setProperty('--c', c);
+  b.setAttribute('role', 'radio');
+  b.setAttribute('aria-label', NOMBRES_COLOR[i]);
+  b.onclick = () => elegirColor(c);
+  $('colores').append(b);
+});
+elegirColor(color);
+
+const nombre = () => $('nombre').value.trim().slice(0, 20);
+const revisarNombre = () => { $('seguir').disabled = !nombre(); };
+$('nombre').addEventListener('input', revisarNombre);
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!nombre()) return;
+  $('nombre').blur(); // cierra el teclado
+  ir('p-lanzar');
+});
+
+// ---------- 2. Mapa y honda ----------
+
+const mapa = $('mapa'), ctx = mapa.getContext('2d');
+const LADO = 1120;         // unidades del mundo que caben en el lado corto del celular
+const R_MIN = R_SOL + 45, R_MAX = 480; // zona donde se puede plantar (visible en la tablet)
+const FUERZA = 0.8;        // unidades/s por unidad arrastrada
+const V_MAX = 300;
+const TIRON_MIN = 22;      // menos que esto no lanza
+
+let W = 0, H = 0, escala = 1, estrellas = [];
+let planeta = null;        // {x, y} en el mundo
+let tiron = null;          // {id, x0, y0, x, y} en el mundo
+let enviando = false, pedido = false;
+
+const PRONOSTICOS = {
+  orbita: ['Órbita estable', '#6bff8f'],
+  sol: ['Va directo al sol', '#ffb04a'],
+  escape: ['Se perderá en el espacio', '#ff7d96'],
+};
+
+function ajustarMapa() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const { width, height } = mapa.getBoundingClientRect();
+  if (!width) return;
+  W = mapa.width = Math.round(width * dpr);
+  H = mapa.height = Math.round(height * dpr);
+  escala = Math.min(W, H) / LADO;
+  estrellas = Array.from({ length: 140 }, () => [Math.random() * W, Math.random() * H, (0.4 + Math.random()) * dpr, 0.2 + Math.random() * 0.7]);
+  pedirDibujo();
+}
+addEventListener('resize', () => { if (!$('p-lanzar').hidden) ajustarMapa(); });
+
+function reiniciarMapa() {
+  planeta = tiron = null;
+  guia('Toca donde quieres poner tu planeta');
+  pedirDibujo();
+}
+
+function guia(t) { $('guia').textContent = t; }
+
+function aMundo(e) {
+  const r = mapa.getBoundingClientRect();
+  return {
+    x: ((e.clientX - r.left) * (W / r.width) - W / 2) / escala,
+    y: ((e.clientY - r.top) * (H / r.height) - H / 2) / escala,
+  };
+}
+
+function ubicar({ x, y }) {
+  const d = Math.hypot(x, y) || 1;
+  const k = Math.min(R_MAX, Math.max(R_MIN, d)) / d;
+  planeta = d < 1.5 ? { x: R_MIN, y: 0 } : { x: x * k, y: y * k };
+}
+
+// Velocidad de lanzamiento: en sentido contrario al tirón.
+function velocidad() {
+  if (!tiron) return null;
+  const dx = tiron.x0 - tiron.x, dy = tiron.y0 - tiron.y, d = Math.hypot(dx, dy);
+  if (d < TIRON_MIN) return null;
+  const v = Math.min(V_MAX, d * FUERZA);
+  return { vx: (dx / d) * v, vy: (dy / d) * v };
+}
+
+mapa.addEventListener('pointerdown', (e) => {
+  if (tiron || enviando) return;
+  e.preventDefault();
+  try { mapa.setPointerCapture(e.pointerId); } catch { /* da igual */ }
+  const p = aMundo(e);
+  if (!planeta || Math.hypot(p.x - planeta.x, p.y - planeta.y) > 95) ubicar(p);
+  tiron = { id: e.pointerId, x0: p.x, y0: p.y, x: p.x, y: p.y };
+  guia('Arrastra hacia atrás y suelta');
+  pedirDibujo();
+});
+
+mapa.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== tiron?.id) return;
+  Object.assign(tiron, aMundo(e));
+  pedirDibujo();
+});
+
+mapa.addEventListener('pointerup', (e) => {
+  if (e.pointerId !== tiron?.id) return;
+  Object.assign(tiron, aMundo(e));
+  const v = velocidad();
+  tiron = null;
+  if (v) plantar(v);
+  else guia('Ahora arrastra desde tu planeta, como una honda');
+  pedirDibujo();
+});
+
+mapa.addEventListener('pointercancel', (e) => {
+  if (e.pointerId !== tiron?.id) return;
+  tiron = null;
+  pedirDibujo();
+});
+
+function pedirDibujo() {
+  if (pedido) return;
+  pedido = true;
+  requestAnimationFrame(() => { pedido = false; dibujarMapa(); });
+}
+
+function circulo(x, y, r) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+}
+
+function dibujarMapa() {
+  if (!W) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#060a1a';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff';
+  for (const [x, y, r, a] of estrellas) { ctx.globalAlpha = a; circulo(x, y, r); ctx.fill(); }
+  ctx.globalAlpha = 1;
+
+  ctx.setTransform(escala, 0, 0, escala, W / 2, H / 2);
+
+  // Zona donde se puede plantar
+  ctx.strokeStyle = 'rgba(169,180,214,0.22)';
+  ctx.lineWidth = 2;
+  for (const r of [R_MIN, 220, 350, R_MAX]) { circulo(0, 0, r); ctx.stroke(); }
+
+  // Sol
+  const g = ctx.createRadialGradient(0, 0, R_SOL * 0.6, 0, 0, R_SOL * 4);
+  g.addColorStop(0, 'rgba(255,200,110,0.85)');
+  g.addColorStop(0.3, 'rgba(255,150,60,0.3)');
+  g.addColorStop(1, 'rgba(255,110,40,0)');
+  ctx.fillStyle = g;
+  circulo(0, 0, R_SOL * 4); ctx.fill();
+  ctx.fillStyle = '#fff1c9';
+  circulo(0, 0, R_SOL); ctx.fill();
+
+  const v = velocidad();
+  $('pronostico').hidden = !v;
+  if (v && planeta) {
+    const [texto, tinta] = PRONOSTICOS[pronostico(planeta.x, planeta.y, v.vx, v.vy)];
+    $('pronostico').textContent = texto;
+    $('pronostico').style.color = tinta;
+
+    const pts = trayectoria(planeta.x, planeta.y, v.vx, v.vy);
+    ctx.strokeStyle = tinta;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([1, 15]);
+    ctx.beginPath();
+    ctx.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Banda de la honda
+    const s = V_MAX / FUERZA, dx = tiron.x - tiron.x0, dy = tiron.y - tiron.y0;
+    const k = Math.min(1, s / Math.hypot(dx, dy));
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(planeta.x, planeta.y); ctx.lineTo(planeta.x + dx * k, planeta.y + dy * k); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    circulo(planeta.x + dx * k, planeta.y + dy * k, 12); ctx.fill();
+  }
+
+  if (planeta) {
+    const R = 22; // más grande que el real para verlo bajo el dedo
+    const h = ctx.createRadialGradient(planeta.x, planeta.y, R * 0.5, planeta.x, planeta.y, R * 2.6);
+    h.addColorStop(0, color + 'aa');
+    h.addColorStop(1, color + '00');
+    ctx.fillStyle = h;
+    circulo(planeta.x, planeta.y, R * 2.6); ctx.fill();
+    ctx.fillStyle = color;
+    circulo(planeta.x, planeta.y, R); ctx.fill();
+  }
+}
+
+$('volver').onclick = () => { if (!enviando) ir('p-crear'); };
+
+async function plantar({ vx, vy }) {
+  enviando = true;
+  guia('Plantando…');
+  try {
+    await entrar(() => avisar('Conectando… un momento'));
+    const { data, error } = await db.from('planets')
+      .insert({ name: nombre(), color, x: planeta.x, y: planeta.y, vx, vy })
+      .select().single();
+    if (error) throw error;
+    mio = { id: data.id, name: data.name, color: data.color, nacido: Date.now() };
+    guardar();
+    log('planeta plantado', data.id);
+    vibrar(80);
+    avisar('¡Planeta plantado!', 'bueno', 3500);
+    mostrarVida();
+    ponerseAlDia();
+  } catch (err) {
+    log('no se pudo plantar', err);
+    avisar('No se pudo plantar. Revisa tu internet y lanza de nuevo.', 'malo');
+    guia('Arrastra desde tu planeta y suelta');
+  } finally {
+    enviando = false;
+  }
+}
+
+// ---------- 3. Vida ----------
+
+function mostrarVida() {
+  $('bola-vida').style.setProperty('--c', mio.color);
+  $('vida-nombre').textContent = mio.name;
+  tic();
+  ir('p-vida');
+}
+
+function tic() {
+  if (mio && !mio.record) $('reloj').textContent = mss(Math.max(0, (Date.now() - mio.nacido) / 1000));
+}
+setInterval(tic, 500);
+
+// ---------- 4. Muerte ----------
+
+function morir(record) {
+  if (!mio || mio.record || String(record.planet_id) !== String(mio.id)) return;
+  mio.record = record;
+  guardar();
+  log('murió', record);
+  vibrar([200, 100, 200]);
+  mostrarFin();
+}
+
+function mostrarFin() {
+  const { survived_seconds: s, cause } = mio.record;
+  $('bola-fin').style.setProperty('--c', mio.color);
+  $('fin-texto').textContent = `Tu planeta ${mio.name} vivió ${mss(s)} — ${cause}`;
+  $('aviso').className = '';
+  ir('p-fin');
+}
+
+$('reencarnar').onclick = () => {
+  $('nombre').value = mio?.name ?? '';
+  if (COLORES.includes(mio?.color)) elegirColor(mio.color);
+  mio = null;
+  try { localStorage.removeItem(CLAVE); } catch { /* modo privado */ }
+  revisarNombre();
+  ir('p-crear');
+};
+
+// ---------- Tiempo real ----------
+
+const AVISOS = {
+  blackhole: ['¡Se abrió un agujero negro! Durará 15 segundos', 'malo'],
+  meteors: ['¡Lluvia de meteoritos! Cruza los dedos', 'malo'],
+  blessing: ['Bendición: tu órbita quedó estable', 'bueno'],
+};
+
+function alPoder(ev) {
+  if (!mio || mio.record) return;
+  let aviso = AVISOS[ev.type];
+  if (ev.type === 'supernova') {
+    aviso = String(ev.planet_id) === String(mio.id)
+      ? ['¡Tu planeta explotó en una supernova!', 'malo']
+      : ['¡Supernova! Un planeta explotó y lanza escombros', 'malo'];
+  }
+  if (!aviso) return;
+  vibrar(120);
+  avisar(...aviso);
+}
+
+// Por si la muerte ocurrió mientras el celular estaba desconectado.
+async function ponerseAlDia() {
+  if (!mio || mio.record) return;
+  const { data, error } = await db.from('records').select().eq('planet_id', mio.id).limit(1);
+  if (error) return log('no pude revisar records', error.message);
+  if (data[0]) morir(data[0]);
+}
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ponerseAlDia(); });
+
+// ---------- Inicio ----------
+
+try { mio = JSON.parse(localStorage.getItem(CLAVE)); } catch { /* nada guardado */ }
+if (mio?.record) mostrarFin();
+else if (mio?.id) mostrarVida();
+else { mio = null; ir('p-crear'); }
+
+await entrar();
+escuchar({ events: alPoder, records: morir }, ponerseAlDia);
