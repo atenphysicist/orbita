@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#03050d">
+  <title>ÓRBITA · tu planeta</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./css/style.css?v=2">
+</head>
+<body class="movil">
+
+  <!-- 1. Nombre y color -->
+  <section id="p-crear" class="pantalla">
+    <h1>ÓRBITA</h1>
+    <div class="bola" id="bola-crear"></div>
+    <form id="form" autocomplete="off">
+      <label for="nombre">Nombre de tu planeta</label>
+      <input id="nombre" maxlength="20" placeholder="Ej: Kepler" enterkeyhint="done" autocapitalize="words" spellcheck="false">
+      <p class="etiqueta" id="et-color">Color</p>
+      <div id="colores" role="radiogroup" aria-labelledby="et-color"></div>
+      <button class="grande" id="seguir" disabled>Elegir órbita</button>
+    </form>
+  </section>
+
+  <!-- 2. Lanzamiento -->
+  <section id="p-lanzar" class="pantalla" hidden>
+    <canvas id="mapa"></canvas>
+    <button class="volver" id="volver" aria-label="Volver">‹</button>
+    <div class="arriba">
+      <p id="guia"></p>
+      <p id="pronostico" hidden></p>
+    </div>
+  </section>
+
+  <!-- 3. Vida -->
+  <section id="p-vida" class="pantalla" hidden>
+    <div class="bola viva" id="bola-vida"></div>
+    <h2 id="vida-nombre"></h2>
+    <p class="etiqueta">lleva vivo</p>
+    <p class="reloj" id="reloj">0:00</p>
+    <p class="suave">Búscalo en la pantalla grande</p>
+  </section>
+
+  <!-- 4. Muerte -->
+  <section id="p-fin" class="pantalla" hidden>
+    <div class="bola muerta" id="bola-fin"></div>
+    <h2 id="fin-texto"></h2>
+    <button class="grande" id="reencarnar">Reencarnar</button>
+  </section>
+
+  <div id="aviso" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/play.js?v=2"></script>
+</body>
+</html>
