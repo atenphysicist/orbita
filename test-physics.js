@@ -1,5 +1,5 @@
 // Correr con: node test-physics.js
-import { Mundo, velocidadCircular, planetasDePrueba, radioDeMasa, DT, MAX_CUERPOS } from './js/physics.js';
+import { Mundo, velocidadCircular, planetasDePrueba, radioDeMasa, DT, MAX_CUERPOS, pronostico, trayectoria } from './js/physics.js';
 
 let fallas = 0;
 function ok(cond, texto) {
@@ -70,6 +70,59 @@ const simular = (m, s) => { for (let i = 0, n = Math.round(s / DT); i < n; i++) 
   for (let i = 0; i < MAX_CUERPOS + 5; i++) m.agregar({ x: 100 + i * 20, y: 0, vx: 0, vy: 0 });
   ok(m.cuerpos.length === MAX_CUERPOS, `nunca hay más de ${MAX_CUERPOS} cuerpos`);
   ok(new Mundo().agregar({ x: 'hola', y: 0, vx: 0, vy: 0 }) === null, 'rechaza datos inválidos');
+}
+
+// 6. El pronóstico coincide con la simulación
+{
+  let malos = 0, total = 0;
+  const cuenta = {};
+  for (let i = 0; i < 300; i++) {
+    const a = i * 2.4, b = i * 1.7, r = 100 + (i * 37) % 380, v = (i * 53) % 300;
+    const c = [r * Math.cos(a), r * Math.sin(a), v * Math.cos(b), v * Math.sin(b)];
+    const p = pronostico(...c);
+    const m = new Mundo();
+    m.agregar({ x: c[0], y: c[1], vx: c[2], vy: c[3] });
+    for (let k = 0; k < 150 * 120 && m.cuerpos.length; k++) m.paso();
+    const real = m.eventos[0]?.tipo ?? 'orbita';
+    cuenta[p] = (cuenta[p] ?? 0) + 1;
+    total++;
+    if (p !== real) malos++;
+  }
+  ok(malos <= total * 0.02, `pronóstico acierta ${total - malos}/${total} ${JSON.stringify(cuenta)}`);
+  ok(trayectoria(250, 0, 0, velocidadCircular(250)).length > 300, 'trayectoria predicha de una vuelta');
+}
+
+// 7. Poderes
+{
+  const m = new Mundo();
+  planetasDePrueba().forEach((p) => m.agregar(p));
+  const antes = m.cuerpos.map((c) => [c, c.vx, c.vy]);
+  m.supernova(m.cuerpos[2]);
+  ok(m.eventos[0].tipo === 'supernova' && m.cuerpos.filter((c) => c.escombro).length === 14, 'supernova: muere y deja escombros');
+  ok(antes.some(([c, x, y]) => !c.muerto && Math.hypot(c.vx - x, c.vy - y) > 5), 'supernova: empuja a los vecinos');
+  simular(m, 10);
+  ok(!m.cuerpos.some((c) => c.escombro), 'los escombros desaparecen solos');
+
+  const g = new Mundo();
+  g.agregar({ x: 260, y: 0, vx: 0, vy: 0 });
+  g.abrirAgujero(300, 0);
+  simular(g, 3);
+  ok(g.eventos[0]?.tipo === 'agujero', 'agujero negro: se traga lo cercano');
+  simular(g, 13);
+  ok(g.agujeros.length === 0, 'agujero negro: se cierra a los 15 s');
+
+  const b = new Mundo();
+  for (let i = 0; i < 4; i++) b.agregar({ x: 150 + i * 80, y: 0, vx: 100, vy: i % 2 ? 60 : -60 });
+  b.meteorito(0, 900);
+  b.bendecir();
+  ok(b.cuerpos.length === 4, 'bendición: limpia las rocas');
+  simular(b, 1);
+  const rs = b.cuerpos.map((c) => Math.hypot(c.x, c.y));
+  ok(rs.length === 4 && rs.every((r, i) => Math.abs(r - (150 + i * 80)) < 3), 'bendición: órbitas circulares');
+
+  const l = new Mundo();
+  for (let i = 0; i < MAX_CUERPOS; i++) l.agregar({ x: 100 + i * 20, y: 0, vx: 0, vy: 0 });
+  ok(l.agregar({ x: 1, y: 900, vx: 0, vy: 0, masa: 0.1, escombro: true }) === null && l.eventos.length === 0, 'un escombro nunca saca a un planeta');
 }
 
 console.log(fallas ? `\n${fallas} prueba(s) fallaron` : '\nTodo OK');
