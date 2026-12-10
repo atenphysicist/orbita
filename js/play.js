@@ -1,9 +1,9 @@
 // Celular: crear un planeta, lanzarlo como honda y seguir su vida.
-import { db, entrar, escuchar, emitir, oir, cerrar } from './db.js?v=3';
-import { ETAPAS, explicar } from './vida.js?v=3';
-import { ZONAS, zonasEn, dibujarZonas } from './zonas.js?v=3';
-import { Vista } from './vista.js?v=3';
-import { R_SOL, trayectoria } from './physics.js?v=3';
+import { db, entrar, escuchar, emitir, oir, cerrar } from './db.js?v=4';
+import { ETAPAS, explicar } from './vida.js?v=4';
+import { ZONAS, zonasEn, dibujarZonas } from './zonas.js?v=4';
+import { Vista } from './vista.js?v=4';
+import { R_SOL, trayectoria } from './physics.js?v=4';
 
 const log = (...a) => console.log('[ORBITA]', ...a);
 const $ = (id) => document.getElementById(id);

@@ -1,8 +1,8 @@
 // Pantalla grande de ÓRBITA: dibuja el cosmos y corre la simulación.
-import { bigBang } from './bigbang.js?v=3';
-import { ETAPAS, avanzarVida } from './vida.js?v=3';
-import { ZONAS, zonasEn, posicionCometa, dibujarZonas, dibujarCometa } from './zonas.js?v=3';
-import { Mundo, DT, R_SOL, R_AGUJERO, planetasDePrueba } from './physics.js?v=3';
+import { bigBang } from './bigbang.js?v=4';
+import { ETAPAS, avanzarVida } from './vida.js?v=4';
+import { ZONAS, zonasEn, posicionCometa, dibujarZonas, dibujarCometa } from './zonas.js?v=4';
+import { Mundo, DT, R_SOL, R_AGUJERO, planetasDePrueba } from './physics.js?v=4';
 
 const DIOS = location.hash === '#dios';
 window.addEventListener('hashchange', () => location.reload());
@@ -662,7 +662,7 @@ async function cargarPlanetas(db) {
 
 async function conectar() {
   // Import dinámico: si falla el CDN, el cosmos se sigue viendo.
-  const m = await import('./db.js?v=3');
+  const m = await import('./db.js?v=4');
   ({ entrar, insertar, emitir } = m);
   if (DIOS) montarPoderes();
   await entrar();
