@@ -1,7 +1,7 @@
 // Pantalla grande de ÓRBITA: dibuja el cosmos y corre la simulación.
-import { bigBang } from './bigbang.js?v=2';
-import { ZONA, ETAPAS, avanzarVida } from './vida.js?v=2';
-import { Mundo, DT, R_SOL, R_AGUJERO, planetasDePrueba } from './physics.js?v=2';
+import { bigBang } from './bigbang.js?v=3';
+import { ZONA, ETAPAS, avanzarVida } from './vida.js?v=3';
+import { Mundo, DT, R_SOL, R_AGUJERO, planetasDePrueba } from './physics.js?v=3';
 
 const DIOS = location.hash === '#dios';
 window.addEventListener('hashchange', () => location.reload());
@@ -18,6 +18,23 @@ const exploradores = new Set(); // user_id de todos los que han plantado
 const vistos = new Set();       // id de los planetas ya agregados
 let hayReales = false;
 let entrar, insertar, emitir;     // llegan de db.js al conectar
+
+// ---------- Noticias ----------
+
+function noticia(texto) {
+  const p = document.createElement('p');
+  p.textContent = texto;
+  const lista = $('noticias');
+  lista.append(p);
+  while (lista.children.length > 5) lista.children[0].remove();
+  setTimeout(() => p.remove(), 9000);
+}
+
+function fraseMuerte(nombre, causa) {
+  if (causa.startsWith('se lo tragó')) return `A ${nombre} ${causa}`;
+  if (causa.startsWith('el cosmos')) return `${nombre} se fue: ${causa}`;
+  return `${nombre} ${causa}`;
+}
 
 // ---------- Planetas ----------
 
@@ -217,6 +234,7 @@ function procesarEventos() {
     if (c.escombro || c.prueba) continue;
     const causa = causaDe(e);
     log(c.nombre, causa);
+    noticia('💀 ' + fraseMuerte(c.nombre, causa));
     if (DIOS && c.id != null) {
       guardar('records', {
         planet_id: c.id,
@@ -240,6 +258,9 @@ function evolucionar(dt) {
     if (c.id == null) continue;
     log(c.nombre, etapa ? `ahora tiene ${ETAPAS[etapa].nombre}` : 'perdió la vida');
     // Un canal por planeta: el mensaje le llega solo a su dueño
+    if (etapa === 2) noticia(`🦠 ¡Vida en el planeta de ${c.nombre}!`);
+    else if (etapa) noticia(`${ETAPAS[etapa].emoji} ¡Hay ${ETAPAS[etapa].nombre} en el planeta de ${c.nombre}!`);
+    else noticia(`🥀 El planeta de ${c.nombre} perdió la vida`);
     if (DIOS) emitir?.(`orbita-vida-${c.id}`, 'life', { planet_id: c.id, stage: etapa });
   }
 }
@@ -448,8 +469,16 @@ const PODERES = {
   },
 };
 
+const NOTICIA_PODER = {
+  supernova: '💥 Dios desató una Supernova',
+  blackhole: '🕳️ Dios abrió un agujero negro',
+  meteors: '☄️ Dios lanzó una lluvia de meteoritos',
+  blessing: '✨ Dios bendijo el cosmos',
+};
+
 // Poder que llega desde otra pantalla
 function poderRemoto(ev) {
+  if (NOTICIA_PODER[ev.type]) noticia(NOTICIA_PODER[ev.type]);
   if (ev.type === 'supernova') {
     const c = mundo.cuerpos.find((c) => c.id != null && String(c.id) === String(ev.planet_id));
     if (c) PODERES.supernova(c);
@@ -460,6 +489,7 @@ function poderRemoto(ev) {
 function muerteRemota(rec) {
   for (const c of mundo.quitar((c) => c.id != null && String(c.id) === String(rec.planet_id))) {
     destello(c.x, c.y, c.color, 90);
+    noticia('💀 ' + fraseMuerte(c.nombre, String(rec.cause ?? '')));
   }
 }
 
@@ -503,6 +533,7 @@ function montarPoderes() {
   }
   function lanzar(tipo, objetivo) {
     armar(null);
+    noticia(NOTICIA_PODER[tipo]);
     PODERES[tipo](objetivo);
     log('poder', tipo, objetivo?.nombre ?? '');
     guardar('events', { type: tipo, planet_id: objetivo?.id ?? null });
@@ -568,11 +599,16 @@ async function cargarPlanetas(db) {
 
 async function conectar() {
   // Import dinámico: si falla el CDN, el cosmos se sigue viendo.
-  const m = await import('./db.js?v=2');
+  const m = await import('./db.js?v=3');
   ({ entrar, insertar, emitir } = m);
   if (DIOS) montarPoderes();
   await entrar();
-  const tablas = { planets: (f) => agregarPlaneta(f) };
+  const tablas = {
+    planets: (f) => {
+      const c = agregarPlaneta(f);
+      if (c) noticia(`🪐 ${c.nombre} plantó su planeta`);
+    },
+  };
   if (!DIOS) { tablas.events = poderRemoto; tablas.records = muerteRemota; }
   m.oir('orbita', 'impulse', impulsar);
   cargarPlanetas(m.db);
