@@ -249,7 +249,7 @@ body.movil {
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  top: calc(env(safe-area-inset-top) + 16px);
   max-width: 448px;
   margin: 0 auto;
   padding: 18px 20px;
@@ -260,7 +260,7 @@ body.movil {
   font-weight: 600;
   text-align: center;
   opacity: 0;
-  transform: translateY(20px);
+  transform: translateY(-20px);
   transition: opacity 0.25s, transform 0.25s;
   pointer-events: none;
   z-index: 5;
@@ -268,3 +268,38 @@ body.movil {
 #aviso.visible { opacity: 1; transform: none; }
 #aviso.bueno { background: #146b45; }
 #aviso.malo { background: #8c2338; }
+
+/* Impulso */
+#p-vida { gap: 10px; }
+#p-vida .bola.viva { width: 90px; height: 90px; }
+#p-vida .reloj { font-size: 60px; }
+
+#mando {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  flex: none;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 210, 122, 0.16), rgba(255, 255, 255, 0.04) 70%);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#palanca {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 72px;
+  height: 72px;
+  margin: -36px;
+  border-radius: 50%;
+  background: #fff;
+  color: #1a1204;
+  font-size: 32px;
+  line-height: 72px;
+  pointer-events: none;
+}
+#impulso { position: relative; overflow: hidden; flex: none; touch-action: manipulation; }
+#impulso:disabled { opacity: 1; background: #4a4a5e; color: #cfd6ef; }
+#carga { position: absolute; left: 0; bottom: 0; height: 10px; width: 0; background: var(--sol); }

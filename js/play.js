@@ -1,5 +1,5 @@
 // Celular: crear un planeta, lanzarlo como honda y seguir su vida.
-import { db, entrar, escuchar } from './db.js?v=2';
+import { db, entrar, escuchar, emitir } from './db.js?v=2';
 import { R_SOL, pronostico, trayectoria } from './physics.js?v=2';
 
 const log = (...a) => console.log('[ORBITA]', ...a);
@@ -282,6 +282,54 @@ function tic() {
   if (mio && !mio.record) $('reloj').textContent = mss(Math.max(0, (Date.now() - mio.nacido) / 1000));
 }
 setInterval(tic, 500);
+
+// Impulso: el joystick elige la dirección y el botón la envía a la pantalla grande.
+const ESPERA = 5000;
+let rumbo = { dx: 0, dy: -1 };
+
+function moverPalanca(px, py) {
+  const d = Math.hypot(px, py);
+  if (d < 10) return;
+  rumbo = { dx: px / d, dy: py / d };
+  const r = Math.min(44, d);
+  $('palanca').style.transform =
+    `translate(${rumbo.dx * r}px, ${rumbo.dy * r}px) rotate(${Math.atan2(py, px)}rad)`;
+}
+moverPalanca(0, -44);
+
+function alMando(e) {
+  const r = $('mando').getBoundingClientRect();
+  moverPalanca(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+}
+$('mando').addEventListener('pointerdown', (e) => {
+  try { $('mando').setPointerCapture(e.pointerId); } catch { /* da igual */ }
+  alMando(e);
+});
+$('mando').addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') alMando(e); });
+
+let relojImpulso;
+function cargarImpulso(listo) {
+  const b = $('impulso'), barra = $('carga');
+  clearTimeout(relojImpulso);
+  barra.style.transition = 'none';
+  barra.style.width = '0';
+  b.disabled = !listo;
+  if (listo) return;
+  void barra.offsetWidth; // reinicia la animación
+  barra.style.transition = `width ${ESPERA}ms linear`;
+  barra.style.width = '100%';
+  relojImpulso = setTimeout(() => cargarImpulso(true), ESPERA);
+}
+
+$('impulso').onclick = async () => {
+  if (!mio || mio.record) return;
+  cargarImpulso(false);
+  vibrar(40);
+  if (!await emitir('orbita', 'impulse', { planet_id: mio.id, ...rumbo })) {
+    cargarImpulso(true);
+    avisar('No llegó el impulso. Prueba otra vez.', 'malo', 2500);
+  }
+};
 
 // ---------- 4. Muerte ----------
 

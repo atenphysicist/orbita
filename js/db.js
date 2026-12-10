@@ -53,3 +53,36 @@ export function escuchar(tablas, alConectar = () => {}) {
   });
   return canal;
 }
+
+// ---------- Broadcast ----------
+
+// Envía un mensaje por HTTP, sin suscribirse al canal: así cada celular recibe
+// solo lo suyo y no los mensajes de todos los demás. Devuelve true si se envió.
+export async function emitir(canal, evento, datos) {
+  try {
+    const { data } = await db.auth.getSession();
+    const r = await fetch(`${SUPABASE_URL}/realtime/v1/api/broadcast`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${data.session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ messages: [{ topic: canal, event: evento, payload: datos, private: false }] }),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return true;
+  } catch (err) {
+    log(`no pude emitir ${evento}:`, err.message);
+    return false;
+  }
+}
+
+// Escucha un evento de Broadcast. Devuelve el canal, para poder cerrarlo.
+export function oir(canal, evento, fn) {
+  return db.channel(canal)
+    .on('broadcast', { event: evento }, (m) => fn(m.payload ?? {}))
+    .subscribe((estado) => log(`broadcast ${canal}:`, estado));
+}
+
+export const cerrar = (canal) => db.removeChannel(canal);
