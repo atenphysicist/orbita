@@ -495,17 +495,19 @@ function muerteRemota(rec) {
   }
 }
 
-// Impulso enviado desde un celular: un empujón moderado, máximo uno cada 5 s.
-const DV_IMPULSO = 35;
+// Impulso enviado desde un celular: un empujón moderado, máximo uno cada 4 s.
+// (dx, dy) apunta hacia donde se empuja; su largo, hasta 1, es la fuerza.
+const DV_IMPULSO = 45;
 
 function impulsar({ planet_id, dx, dy }) {
   const c = mundo.cuerpos.find((c) => c.id != null && String(c.id) === String(planet_id));
   const d = Math.hypot(dx, dy), ahora = performance.now();
-  if (!c || !(d > 0) || !Number.isFinite(d) || ahora - (c.impulso ?? -1e9) < 4500) return;
-  c.impulso = ahora; // 4,5 s: margen para el retraso de la red
+  if (!c || !(d > 0) || !Number.isFinite(d) || ahora - (c.impulso ?? -1e9) < 3500) return;
+  c.impulso = ahora; // 3,5 s: margen para el retraso de la red
   const ux = dx / d, uy = dy / d;
-  c.vx += ux * DV_IMPULSO;
-  c.vy += uy * DV_IMPULSO;
+  const dv = DV_IMPULSO * Math.max(0.35, Math.min(1, d));
+  c.vx += ux * dv;
+  c.vy += uy * dv;
   for (let i = 1; i <= 3; i++) {
     destello(c.x - ux * c.r * 1.6 * i, c.y - uy * c.r * 1.6 * i, i === 1 ? '#fff1c9' : '#ff9b5c', 34 - i * 7);
   }

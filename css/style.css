@@ -292,6 +292,17 @@ body.movil {
 .hud .reloj { font-size: 46px; }
 #etapa { font-size: 19px; font-weight: 700; color: #8dffbd; }
 
+.desvio {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: calc(env(safe-area-inset-bottom) + 22px);
+  pointer-events: none;
+}
+.desvio p { margin-bottom: 8px; font-size: 18px; font-weight: 600; text-shadow: 0 1px 6px #000; }
+.barra { height: 16px; border-radius: 8px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.barra i { display: block; height: 100%; width: 100%; background: var(--sol); }
+
 .sabias {
   padding: 18px 20px;
   border-radius: 20px;

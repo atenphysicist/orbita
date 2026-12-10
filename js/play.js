@@ -1,5 +1,5 @@
 // Celular: crear un planeta, lanzarlo como honda y seguir su vida.
-import { db, entrar, escuchar, oir, cerrar } from './db.js?v=3';
+import { db, entrar, escuchar, emitir, oir, cerrar } from './db.js?v=3';
 import { ZONA, ETAPAS, explicar } from './vida.js?v=3';
 import { Vista } from './vista.js?v=3';
 import { R_SOL, trayectoria } from './physics.js?v=3';
@@ -293,6 +293,7 @@ function mostrarVida() {
   tic();
   mostrarEtapa();
   ir('p-vida');
+  cargarDesvio(true);
   abrirCanales();
 }
 
@@ -310,7 +311,7 @@ function animar() {
   animando = true;
   requestAnimationFrame(function cuadro(ms) {
     if ($('p-vida').hidden || !mio) { animando = false; return; }
-    vista.dibujar(ms / 1000, mio, null);
+    vista.dibujar(ms / 1000, mio, apunte && { ...apunte, listo: !recargando });
     requestAnimationFrame(cuadro);
   });
 }
@@ -367,6 +368,53 @@ function tic() {
 }
 setInterval(tic, 500);
 
+// Desvío: arrastro para apuntar (flecha) y suelto para empujar mi planeta.
+const ESPERA = 4000, TIRO_MIN = 25, TIRO_MAX = 120; // ms y px CSS
+let apunte = null; // {id, x0, y0, dx, dy}
+let recargando = false, relojDesvio;
+
+function cargarDesvio(listo) {
+  const barra = $('carga');
+  clearTimeout(relojDesvio);
+  recargando = !listo;
+  $('desvio-texto').textContent = listo ? '🚀 Arrastra desde tu planeta y suelta' : 'Recargando…';
+  barra.style.transition = 'none';
+  barra.style.width = listo ? '100%' : '0';
+  if (listo) return;
+  void barra.offsetWidth; // reinicia la animación
+  barra.style.transition = `width ${ESPERA}ms linear`;
+  barra.style.width = '100%';
+  relojDesvio = setTimeout(() => cargarDesvio(true), ESPERA);
+}
+
+const vivo = $('vivo');
+vivo.addEventListener('pointerdown', (e) => {
+  if (apunte) return;
+  e.preventDefault();
+  try { vivo.setPointerCapture(e.pointerId); } catch { /* da igual */ }
+  apunte = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 };
+});
+vivo.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== apunte?.id) return;
+  apunte.dx = e.clientX - apunte.x0;
+  apunte.dy = e.clientY - apunte.y0;
+});
+vivo.addEventListener('pointercancel', (e) => { if (e.pointerId === apunte?.id) apunte = null; });
+vivo.addEventListener('pointerup', async (e) => {
+  if (e.pointerId !== apunte?.id) return;
+  const { dx, dy } = apunte, d = Math.hypot(dx, dy);
+  apunte = null;
+  if (d < TIRO_MIN || recargando || !mio || mio.record) return;
+  cargarDesvio(false);
+  vibrar(40);
+  const fuerza = Math.min(1, d / TIRO_MAX) / d; // largo final entre 0,2 y 1
+  const tiro = { planet_id: mio.id, dx: +(dx * fuerza).toFixed(3), dy: +(dy * fuerza).toFixed(3) };
+  if (!await emitir('orbita-impulso', 'impulse', tiro)) {
+    cargarDesvio(true);
+    avisar('No llegó el impulso. Prueba otra vez.', 'malo', 2500);
+  }
+});
+
 // ---------- 4. Muerte ----------
 
 function morir(record) {
@@ -379,6 +427,7 @@ function morir(record) {
 }
 
 function mostrarFin() {
+  apunte = null;
   cerrarCanales();
   const { survived_seconds: s, cause } = mio.record;
   $('bola-fin').style.setProperty('--c', mio.color);
