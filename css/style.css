@@ -1,0 +1,84 @@
+:root {
+  --noche: #03050d;
+  --texto: #eef2ff;
+  --suave: #a9b4d6;
+  --sol: #ffd27a;
+  --fuente: "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body {
+  background: var(--noche);
+  color: var(--texto);
+  font-family: var(--fuente);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Pantalla grande ---------- */
+body.cosmos {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#fondo, #cielo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.marca {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 3vmin);
+  left: calc(env(safe-area-inset-left) + 3.5vmin);
+  pointer-events: none;
+}
+
+.marca h1 {
+  font-size: clamp(26px, 6vmin, 72px);
+  font-weight: 200;
+  letter-spacing: 0.32em;
+  line-height: 1.1;
+  text-shadow: 0 0 24px rgba(255, 190, 90, 0.45);
+}
+
+.marca p {
+  margin-top: 0.4em;
+  font-size: clamp(15px, 2.4vmin, 28px);
+  color: var(--suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.invitacion {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 3vmin);
+  bottom: calc(env(safe-area-inset-bottom) + 3vmin);
+  width: clamp(160px, 27vmin, 380px);
+  text-align: center;
+}
+
+/* Blanco puro y sin efectos encima: así lo leen todas las cámaras. */
+#qr {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: #fff;
+  border-radius: 14px;
+  image-rendering: pixelated;
+  box-shadow: 0 0 40px rgba(255, 200, 110, 0.28);
+}
+
+.invitacion p {
+  margin-top: 0.7em;
+  font-size: clamp(15px, 2.5vmin, 30px);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--sol);
+  text-shadow: 0 1px 8px #000;
+}
