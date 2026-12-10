@@ -1,0 +1,14 @@
+# Órbita — reglas para Claude Code
+- Hackatón de 90 minutos (Supabase Builder Day). Prioridad: que funcione en celulares reales y se vea espectacular. Commits y push MUY frecuentes (después de cada archivo importante).
+- HTML/CSS/JS puro con ES modules. Sin frameworks, sin npm install, sin build. CDN: https://esm.sh/@supabase/supabase-js@2 y una librería de QR por CDN.
+- Deploy: GitHub Pages desde la rama master, carpeta raíz. Usa SIEMPRE rutas relativas (./js/..., ./css/...), nunca rutas que empiecen con "/". El QR debe apuntar a play.html usando la URL actual sin hash ni index.html, para que funcione en https://atenphysicist.github.io/orbita/.
+- Credenciales en js/config.js (exporta SUPABASE_URL y SUPABASE_KEY). No las cambies. Conexión centralizada en js/db.js.
+- Supabase: login anónimo (supabase.auth.signInAnonymously) en el celular Y en la tablet, porque las políticas son "to authenticated".
+- Tablas ya creadas con RLS y Realtime: planets(id, user_id, name, color, x, y, vx, vy, created_at); events(id, user_id, type in 'supernova'|'blackhole'|'meteors'|'blessing', planet_id, created_at); records(id, planet_id, name, color, survived_seconds, cause, created_at). user_id tiene default auth.uid(): NO lo envíes desde el cliente.
+- Archivos: index.html + js/cosmos.js (pantalla grande y poderes), play.html + js/play.js (celular), js/physics.js (física pura), js/db.js (conexión), css/style.css, test-physics.js.
+- Modo Dios: index.html#dios muestra los poderes. Solo la pantalla en #dios escribe en events y records, para evitar duplicados si hay varias pantallas abiertas.
+- Física: coordenadas del mundo con la estrella en (0,0) y el lado corto visible = 1000 unidades. GM fijo, gravedad planeta-planeta x0.15, integrador leapfrog con paso 1/120 s y softening, choque = fusión que conserva el momento (radio ∝ masa^(1/3)), r > 2500 = "escapó al vacío", tocar el sol = "cayó al sol", máximo 150 cuerpos. Verificar con node test-physics.js.
+- No puedes ver la pantalla: usa console.log con prefijo [ORBITA] y, al terminar cada fase, dime EXACTAMENTE qué debo probar en la tablet y en el celular.
+- El notebook es muy débil (Pentium, 4 GB): no levantes servidores ni instales dependencias.
+- Estética: fondo espacial negro azulado con estrellas titilando, sol brillante con glow, planetas con estela, tipografía limpia. play.html mobile-first, con botones grandes.
+- Después de cada fase: git add -A && git commit -m "<fase>" && git push
