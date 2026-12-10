@@ -1,7 +1,7 @@
 // Celular: crear un planeta, lanzarlo como honda y seguir su vida.
 import { db, entrar, escuchar, emitir, oir, cerrar } from './db.js?v=3';
 import { ZONA, ETAPAS, explicar } from './vida.js?v=3';
-import { R_SOL, pronostico, trayectoria } from './physics.js?v=3';
+import { R_SOL, trayectoria } from './physics.js?v=3';
 
 const log = (...a) => console.log('[ORBITA]', ...a);
 const $ = (id) => document.getElementById(id);
@@ -78,6 +78,8 @@ const FUERZA = 0.8;        // unidades/s por unidad arrastrada
 const V_MAX = 300;
 const TIRON_MIN = 22;      // menos que esto no lanza
 
+// Medio ancho y alto visibles en la pantalla grande: 4:3 hasta que ella diga otra cosa.
+let limites = { x: 667, y: 500 };
 let W = 0, H = 0, escala = 1, estrellas = [];
 let planeta = null;        // {x, y} en el mundo
 let tiron = null;          // {id, x0, y0, x, y} en el mundo
@@ -218,11 +220,11 @@ function dibujarMapa() {
   const v = velocidad();
   $('pronostico').hidden = !v;
   if (v && planeta) {
-    const [texto, tinta] = PRONOSTICOS[pronostico(planeta.x, planeta.y, v.vx, v.vy)];
+    const { pts, destino } = trayectoria(planeta.x, planeta.y, v.vx, v.vy, limites);
+    const [texto, tinta] = PRONOSTICOS[destino];
     $('pronostico').textContent = texto;
     $('pronostico').style.color = tinta;
 
-    const pts = trayectoria(planeta.x, planeta.y, v.vx, v.vy);
     ctx.strokeStyle = tinta;
     ctx.lineWidth = 5;
     ctx.lineCap = 'round';

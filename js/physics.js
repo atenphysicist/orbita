@@ -26,6 +26,7 @@ export class Mundo {
   constructor() {
     this.cuerpos = [];
     this.t = 0;
+    this.limites = null; // {x, y}: medio ancho y medio alto visibles; salir de ahí es morir
     this.agujeros = []; // {x, y, hasta}
     this.eventos = []; // {tipo:'fusion'|'sol'|'escape'|'limite'|'supernova'|'agujero', cuerpo, en?, x, y}
     this.sucio = true; // hay que recalcular aceleraciones
@@ -111,13 +112,19 @@ export class Mundo {
     this.choques();
   }
 
+  // ¿El planeta ya no se ve? Los escombros y meteoritos sí pueden venir de afuera.
+  salio(c) {
+    const l = this.limites;
+    return !!l && !c.escombro && (Math.abs(c.x) > l.x + c.r || Math.abs(c.y) > l.y + c.r);
+  }
+
   choques() {
     const cs = this.cuerpos;
     let hubo = false;
     for (const c of cs) {
       const r = Math.hypot(c.x, c.y);
       if (r < R_SOL + c.r) this.matar(c, 'sol');
-      else if (r > R_ESCAPE) this.matar(c, 'escape');
+      else if (r > R_ESCAPE || this.salio(c)) this.matar(c, 'escape');
       else if (this.agujeros.some((h) => Math.hypot(c.x - h.x, c.y - h.y) < R_AGUJERO)) this.matar(c, 'agujero');
       else if (c.caduca <= this.t) c.muerto = true; // escombro que se disipa
       if (c.muerto) hubo = true;
@@ -240,26 +247,13 @@ export class Mundo {
 
 // ---------- Pronóstico del lanzamiento (solo la gravedad del sol) ----------
 
-// 'sol' | 'escape' | 'orbita', a partir de la elipse de Kepler.
-export function pronostico(x, y, vx, vy) {
-  const r = Math.hypot(x, y);
-  const E = (vx * vx + vy * vy) / 2 - GM / r;
-  const L = x * vy - y * vx;
-  const e = Math.sqrt(Math.max(0, 1 + (2 * E * L * L) / (GM * GM)));
-  const peri = (L * L) / (GM * (1 + e));
-  const apo = E < 0 ? (L * L) / (GM * Math.max(1e-9, 1 - e)) : Infinity;
-  const choca = peri < R_SOL + R_PLANETA + 3;
-  const acercandose = x * vx + y * vy < 0;
-  if (apo > R_ESCAPE) return choca && acercandose ? 'sol' : 'escape';
-  return choca ? 'sol' : 'orbita';
-}
-
-// Puntos [x0,y0,x1,y1,...] de una vuelta como máximo.
-export function trayectoria(x, y, vx, vy, segundos = 30) {
+// Simula una vuelta como máximo. pts = [x0,y0,x1,y1,...]; destino = 'sol' | 'escape' | 'orbita'.
+export function trayectoria(x, y, vx, vy, limites = null, segundos = 40) {
   const m = new Mundo();
+  m.limites = limites;
   const c = m.agregar({ x, y, vx, vy });
   const pts = [x, y];
-  if (!c) return pts;
+  if (!c) return { pts, destino: 'orbita' };
   let giro = 0, antes = Math.atan2(y, x);
   const n = segundos * 60;
   for (let i = 1; i <= n; i++) {
@@ -273,7 +267,7 @@ export function trayectoria(x, y, vx, vy, segundos = 30) {
     antes = a;
     if (Math.abs(giro) >= 2 * Math.PI) break;
   }
-  return pts;
+  return { pts, destino: m.eventos[0]?.tipo ?? 'orbita' };
 }
 
 // 6 planetas de prueba en órbitas casi circulares y bien separadas.

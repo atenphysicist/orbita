@@ -33,7 +33,7 @@ function noticia(texto) {
 function fraseMuerte(nombre, causa) {
   if (causa.startsWith('se lo tragó')) return `A ${nombre} ${causa}`;
   if (causa.startsWith('el cosmos')) return `${nombre} se fue: ${causa}`;
-  return `${nombre} ${causa}`;
+  return `${nombre} ${causa.charAt(0).toLowerCase()}${causa.slice(1)}`;
 }
 
 // ---------- Planetas ----------
@@ -158,6 +158,7 @@ function ajustar() {
   for (const c of [fondo, cielo]) { c.width = W; c.height = H; }
   cx = W / 2; cy = H / 2;
   escala = Math.min(W, H) / 1000;
+  if (DIOS) mundo.limites = { x: W / 2 / escala, y: H / 2 / escala };
   pintarFondo();
 }
 
@@ -213,7 +214,7 @@ function destello(x, y, color, tam = 60) {
 
 const CAUSA = {
   sol: 'cayó al sol',
-  escape: 'escapó al vacío',
+  escape: 'Se perdió en el espacio',
   supernova: 'explotó en una supernova',
   agujero: 'se lo tragó un agujero negro',
   limite: 'el cosmos se llenó y salió el más antiguo',
@@ -229,6 +230,7 @@ function procesarEventos() {
     const c = e.cuerpo;
     if (e.tipo === 'fusion') destello(e.x, e.y, c.escombro ? c.color : e.en.color, c.escombro ? 30 : 60 + e.en.r * 2);
     if (e.tipo === 'sol') destello(e.x, e.y, '#ffb04a', c.escombro ? 40 : 110);
+    if (e.tipo === 'escape' && !c.escombro) destello(e.x, e.y, '#ff7d96', 110);
     if (e.tipo === 'agujero') destello(e.x, e.y, '#b06cff', 60);
     if (e.tipo === 'supernova') { destello(e.x, e.y, c.color, 400); destello(e.x, e.y, '#fff1c9', 220); }
     if (c.escombro || c.prueba) continue;

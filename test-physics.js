@@ -1,5 +1,5 @@
 // Correr con: node test-physics.js
-import { Mundo, velocidadCircular, planetasDePrueba, radioDeMasa, DT, MAX_CUERPOS, pronostico, trayectoria } from './js/physics.js';
+import { Mundo, velocidadCircular, planetasDePrueba, radioDeMasa, DT, MAX_CUERPOS, trayectoria } from './js/physics.js';
 import { avanzarVida, explicar } from './js/vida.js';
 
 let fallas = 0;
@@ -80,8 +80,10 @@ const simular = (m, s) => { for (let i = 0, n = Math.round(s / DT); i < n; i++) 
   for (let i = 0; i < 300; i++) {
     const a = i * 2.4, b = i * 1.7, r = 100 + (i * 37) % 380, v = (i * 53) % 300;
     const c = [r * Math.cos(a), r * Math.sin(a), v * Math.cos(b), v * Math.sin(b)];
-    const p = pronostico(...c);
+    const limites = { x: 667, y: 500 };
+    const p = trayectoria(...c, limites).destino;
     const m = new Mundo();
+    m.limites = limites;
     m.agregar({ x: c[0], y: c[1], vx: c[2], vy: c[3] });
     for (let k = 0; k < 150 * 120 && m.cuerpos.length; k++) m.paso();
     const real = m.eventos[0]?.tipo ?? 'orbita';
@@ -90,7 +92,17 @@ const simular = (m, s) => { for (let i = 0, n = Math.round(s / DT); i < n; i++) 
     if (p !== real) malos++;
   }
   ok(malos <= total * 0.02, `pronóstico acierta ${total - malos}/${total} ${JSON.stringify(cuenta)}`);
-  ok(trayectoria(250, 0, 0, velocidadCircular(250)).length > 300, 'trayectoria predicha de una vuelta');
+  ok(trayectoria(250, 0, 0, velocidadCircular(250)).pts.length > 300, 'trayectoria predicha de una vuelta');
+}
+
+// 6b. Salir de la pantalla mata al instante, menos a las rocas
+{
+  const m = new Mundo();
+  m.limites = { x: 800, y: 500 };
+  m.agregar({ x: 0, y: 490, vx: 0, vy: 300 });
+  m.agregar({ x: 900, y: 0, vx: 0, vy: 0, masa: 0.1, escombro: true });
+  simular(m, 0.2);
+  ok(m.eventos.length === 1 && m.eventos[0].tipo === 'escape' && m.cuerpos.length === 1, 'salir de la pantalla mata al planeta, no a las rocas');
 }
 
 // 7. Poderes
@@ -137,7 +149,7 @@ const simular = (m, s) => { for (let i = 0, n = Math.round(s / DT); i < n; i++) 
 }
 
 // 9. Toda causa de muerte tiene explicación
-ok(['cayó al sol', 'escapó al vacío', 'explotó en una supernova', 'se lo tragó un agujero negro',
+ok(['cayó al sol', 'Se perdió en el espacio', 'explotó en una supernova', 'se lo tragó un agujero negro',
   'se fusionó con otro planeta', 'el cosmos se llenó y salió el más antiguo'].every((c) => explicar(c))
   && new Set(['cayó al sol', 'se fusionó con Girasol'].map(explicar)).size === 2, 'cada muerte tiene su explicación');
 
