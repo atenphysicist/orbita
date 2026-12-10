@@ -1,5 +1,8 @@
 // Pantalla grande de ÓRBITA: dibuja el cosmos y corre la simulación.
-import { Mundo, DT, R_SOL, planetasDePrueba } from './physics.js';
+import { Mundo, DT, R_SOL, R_AGUJERO, planetasDePrueba } from './physics.js?v=2';
+
+const DIOS = location.hash === '#dios';
+window.addEventListener('hashchange', () => location.reload());
 
 const log = (...a) => console.log('[ORBITA]', ...a);
 const $ = (id) => document.getElementById(id);
@@ -10,6 +13,7 @@ const ctxF = fondo.getContext('2d'), ctx = cielo.getContext('2d');
 
 const mundo = new Mundo();
 const exploradores = new Set(); // user_id de todos los que han plantado
+const vistos = new Set();       // id de los planetas ya agregados
 let hayReales = false;
 
 // ---------- Planetas ----------
@@ -17,7 +21,9 @@ let hayReales = false;
 planetasDePrueba().forEach((p) => mundo.agregar(p));
 
 // Recibe una fila de la tabla planets. El primer planeta real borra los de prueba.
-export function agregarPlaneta(fila) {
+export function agregarPlaneta(fila, nacidoMs = Date.now()) {
+  if (vistos.has(String(fila.id))) return null;
+  vistos.add(String(fila.id));
   if (!hayReales) {
     hayReales = true;
     for (const c of mundo.quitar((c) => c.prueba)) destello(c.x, c.y, c.color, 50);
@@ -25,13 +31,14 @@ export function agregarPlaneta(fila) {
   }
   const c = mundo.agregar({
     id: fila.id,
-    nombre: String(fila.name ?? '').slice(0, 18),
+    nacidoMs,
+    nombre: String(fila.name ?? '').slice(0, 20),
     color: colorSeguro(fila.color),
     x: fila.x, y: fila.y, vx: fila.vx, vy: fila.vy,
   });
   if (!c) { log('planeta inválido, ignorado', fila); return null; }
   if (fila.user_id) exploradores.add(fila.user_id);
-  destello(c.x, c.y, c.color, 70);
+  destello(c.x, c.y, c.color, 120);
   log('nuevo planeta', c.nombre, c.id);
   return c;
 }
@@ -183,14 +190,38 @@ function destello(x, y, color, tam = 60) {
   if (efectos.length > 60) efectos.shift();
 }
 
-const AVISO = { fusion: 'se fusionó', sol: 'cayó al sol', escape: 'escapó al vacío', limite: 'salió por límite de cuerpos' };
+const CAUSA = {
+  sol: 'cayó al sol',
+  escape: 'escapó al vacío',
+  supernova: 'explotó en una supernova',
+  agujero: 'se lo tragó un agujero negro',
+  limite: 'el cosmos se llenó y salió el más antiguo',
+};
+
+function causaDe(e) {
+  if (e.tipo === 'fusion') return e.en.nombre ? `se fusionó con ${e.en.nombre}` : 'se fusionó con otro planeta';
+  return CAUSA[e.tipo];
+}
 
 function procesarEventos() {
   for (const e of mundo.eventos.splice(0)) {
     const c = e.cuerpo;
-    log(c.nombre || 'planeta de prueba', AVISO[e.tipo], `tras ${(mundo.t - c.nacio).toFixed(0)} s`);
-    if (e.tipo === 'fusion') destello(e.x, e.y, e.en.color, 60 + e.en.r * 2);
-    if (e.tipo === 'sol') destello(e.x, e.y, '#ffb04a', 110);
+    if (e.tipo === 'fusion') destello(e.x, e.y, c.escombro ? c.color : e.en.color, c.escombro ? 30 : 60 + e.en.r * 2);
+    if (e.tipo === 'sol') destello(e.x, e.y, '#ffb04a', c.escombro ? 40 : 110);
+    if (e.tipo === 'agujero') destello(e.x, e.y, '#b06cff', 60);
+    if (e.tipo === 'supernova') { destello(e.x, e.y, c.color, 400); destello(e.x, e.y, '#fff1c9', 220); }
+    if (c.escombro || c.prueba) continue;
+    const causa = causaDe(e);
+    log(c.nombre, causa);
+    if (DIOS && c.id != null) {
+      guardar('records', {
+        planet_id: c.id,
+        name: c.nombre,
+        color: c.color,
+        survived_seconds: Math.max(0, Math.round((Date.now() - c.nacidoMs) / 1000)),
+        cause: causa,
+      });
+    }
   }
 }
 
@@ -257,6 +288,38 @@ function dibujarSol(t) {
   sprite(solDisco, 0, 0, R_SOL);
 }
 
+// Disco de acreción: espirales de luz alrededor de un círculo negro.
+const agujeroSprite = (() => {
+  const [c, g] = lienzo(384);
+  g.fillStyle = radial(g, 192, 192, 192, [[0, 'rgba(190,120,255,0.7)'], [0.45, 'rgba(120,60,220,0.3)'], [1, 'rgba(80,30,160,0)']]);
+  g.fillRect(0, 0, 384, 384);
+  g.translate(192, 192);
+  g.globalCompositeOperation = 'lighter';
+  g.lineCap = 'round';
+  for (let i = 0; i < 70; i++) {
+    const r = 60 + Math.random() ** 1.6 * 115, a = Math.random() * TAU;
+    g.strokeStyle = ['rgba(255,190,120,0.3)', 'rgba(210,150,255,0.3)', 'rgba(255,255,255,0.25)'][i % 3];
+    g.lineWidth = 1 + Math.random() * 4;
+    g.beginPath(); g.arc(0, 0, r, a, a + 0.5 + Math.random() * 1.6); g.stroke();
+  }
+  return c;
+})();
+
+function dibujarAgujeros(t) {
+  for (const h of mundo.agujeros) {
+    const k = Math.max(0, Math.min(1, (mundo.t - h.desde) * 2, (h.hasta - mundo.t) * 1.5)); // abre y cierra
+    if (!k) continue;
+    ctx.globalCompositeOperation = 'lighter';
+    sprite(agujeroSprite, h.x, h.y, R_AGUJERO * 4 * k, t * 2.2);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(h.x, h.y, R_AGUJERO * k, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#ffe3b0';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+}
+
 function dibujarEfectos(dt) {
   efectos = efectos.filter((e) => (e.t += dt) < 1);
   ctx.globalCompositeOperation = 'lighter';
@@ -285,16 +348,24 @@ function dibujar(t, dt) {
   ctx.globalAlpha = 1;
 
   dibujarSol(t);
+  dibujarAgujeros(t);
 
   ctx.globalCompositeOperation = 'lighter';
   for (const c of mundo.cuerpos) sprite(spritesDe(c.color).halo, c.x, c.y, c.r * 3);
   ctx.globalCompositeOperation = 'source-over';
   for (const c of mundo.cuerpos) sprite(spritesDe(c.color).esfera, c.x, c.y, c.r, Math.atan2(c.y, c.x));
 
-  ctx.font = '500 17px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(238,242,255,0.85)';
-  for (const c of mundo.cuerpos) if (c.nombre) ctx.fillText(c.nombre, c.x, c.y + c.r + 20);
+  // Nombre al lado; si no cabe a la derecha, va a la izquierda
+  ctx.font = '500 20px system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(238,242,255,0.9)';
+  const borde = W / 2 / escala - 170;
+  for (const c of mundo.cuerpos) {
+    if (!c.nombre) continue;
+    const izq = c.x > borde;
+    ctx.textAlign = izq ? 'right' : 'left';
+    ctx.fillText(c.nombre, c.x + (c.r + 9) * (izq ? -1 : 1), c.y);
+  }
 
   dibujarEfectos(dt);
 }
@@ -305,9 +376,154 @@ const contador = $('contador');
 const plural = (n, uno, muchos) => `${n} ${n === 1 ? uno : muchos}`;
 
 function actualizarContador() {
-  const s = `${plural(mundo.cuerpos.length, 'planeta', 'planetas')} · ${plural(exploradores.size, 'explorador', 'exploradores')}`;
+  const s = `${plural(mundo.cuerpos.filter((c) => !c.escombro).length, 'planeta', 'planetas')} · ${plural(exploradores.size, 'explorador', 'exploradores')}`;
   if (contador.textContent !== s) contador.textContent = s;
 }
+
+// ---------- Poderes ----------
+
+let lluvia = null; // { hasta, proximo, angulo } en tiempo del mundo
+
+function soltarMeteoritos() {
+  if (!lluvia) return;
+  if (mundo.t > lluvia.hasta) { lluvia = null; return; }
+  while (mundo.t >= lluvia.proximo) {
+    mundo.meteorito(lluvia.angulo, Math.hypot(W, H) / 2 / escala + 60);
+    lluvia.proximo += 0.16;
+  }
+}
+
+const PODERES = {
+  supernova: (planeta) => mundo.supernova(planeta),
+  blackhole: (p) => {
+    // en pantallas que no son #dios se abre en un lugar al azar
+    const a = Math.random() * TAU, { x, y } = p ?? { x: 260 * Math.cos(a), y: 260 * Math.sin(a) };
+    const h = mundo.abrirAgujero(x, y);
+    destello(h.x, h.y, '#b06cff', 160);
+  },
+  meteors: () => { lluvia = { hasta: mundo.t + 6, proximo: mundo.t, angulo: Math.random() * TAU }; },
+  blessing: () => {
+    lluvia = null;
+    mundo.bendecir();
+    destello(0, 0, '#ffe9a8', 620);
+    for (const c of mundo.cuerpos) destello(c.x, c.y, '#fff1c9', 45);
+  },
+};
+
+// Poder que llega desde otra pantalla
+function poderRemoto(ev) {
+  if (ev.type === 'supernova') {
+    const c = mundo.cuerpos.find((c) => c.id != null && String(c.id) === String(ev.planet_id));
+    if (c) PODERES.supernova(c);
+  } else PODERES[ev.type]?.();
+}
+
+// Una muerte decidida por la pantalla #dios manda sobre la simulación local.
+function muerteRemota(rec) {
+  for (const c of mundo.quitar((c) => c.id != null && String(c.id) === String(rec.planet_id))) {
+    destello(c.x, c.y, c.color, 90);
+  }
+}
+
+let guardar = () => {}; // se activa al conectar; antes de eso no hay planetas reales
+
+function montarPoderes() {
+  const barra = document.createElement('nav');
+  barra.className = 'poderes';
+  const mensaje = document.createElement('p');
+  mensaje.id = 'mensaje';
+  mensaje.hidden = true;
+  document.body.append(barra, mensaje);
+
+  let armado = null, reloj;
+  function decir(texto, ms = 0) {
+    clearTimeout(reloj);
+    mensaje.textContent = texto;
+    mensaje.hidden = !texto;
+    if (ms) reloj = setTimeout(() => (mensaje.hidden = true), ms);
+  }
+  function armar(tipo) {
+    armado = tipo;
+    for (const b of barra.children) b.classList.toggle('activo', b.dataset.tipo === tipo);
+  }
+  function lanzar(tipo, objetivo) {
+    armar(null);
+    PODERES[tipo](objetivo);
+    log('poder', tipo, objetivo?.nombre ?? '');
+    guardar('events', { type: tipo, planet_id: objetivo?.id ?? null });
+    const b = barra.querySelector(`[data-tipo="${tipo}"]`);
+    b.disabled = true; // evita el doble toque
+    setTimeout(() => (b.disabled = false), 1500);
+  }
+
+  guardar = async (tabla, fila) => {
+    await entrar();
+    const error = await insertar(tabla, fila);
+    if (error) decir(`No se pudo guardar en ${tabla}: ${error.message}`, 6000);
+  };
+
+  for (const [tipo, texto, pista] of [
+    ['supernova', '💥 Supernova', 'Toca el planeta que va a explotar'],
+    ['blackhole', '🕳️ Agujero negro', 'Toca dónde abrir el agujero negro'],
+    ['meteors', '☄️ Meteoritos'],
+    ['blessing', '✨ Bendición'],
+  ]) {
+    const b = document.createElement('button');
+    b.dataset.tipo = tipo;
+    b.textContent = texto;
+    b.onclick = () => {
+      if (armado === tipo) { armar(null); decir(''); return; } // segundo toque cancela
+      if (pista) { armar(tipo); decir(pista); return; }
+      decir('');
+      lanzar(tipo);
+    };
+    barra.append(b);
+  }
+
+  cielo.addEventListener('pointerdown', (e) => {
+    if (!armado) return;
+    const x = (e.clientX * dpr - cx) / escala, y = (e.clientY * dpr - cy) / escala;
+    if (armado === 'blackhole') { decir(''); lanzar('blackhole', { x, y }); return; }
+    let mejor = null, dMin = 90;
+    for (const c of mundo.cuerpos) {
+      if (c.escombro) continue;
+      const d = Math.hypot(c.x - x, c.y - y) - c.r;
+      if (d < dMin) { dMin = d; mejor = c; }
+    }
+    if (!mejor) { decir('Ahí no hay ningún planeta: toca más cerca de uno'); return; }
+    decir('');
+    lanzar('supernova', mejor);
+  });
+}
+// ---------- Conexión con Supabase ----------
+
+let entrar, insertar;
+
+async function cargarPlanetas(db) {
+  const [p, r] = await Promise.all([
+    db.from('planets').select().order('created_at', { ascending: false }).limit(150),
+    db.from('records').select('planet_id').order('created_at', { ascending: false }).limit(1000),
+  ]);
+  if (p.error || r.error) { log('no pude cargar los planetas', (p.error ?? r.error).message); return; }
+  const muertos = new Set(r.data.map((f) => String(f.planet_id)));
+  const vivos = p.data.filter((f) => !muertos.has(String(f.id))).reverse();
+  for (const f of vivos) agregarPlaneta(f, Date.parse(f.created_at));
+  log(vivos.length, 'planetas vivos en la base');
+}
+
+async function conectar() {
+  // Import dinámico: si falla el CDN, el cosmos se sigue viendo.
+  const m = await import('./db.js?v=2');
+  ({ entrar, insertar } = m);
+  if (DIOS) montarPoderes();
+  await entrar();
+  const tablas = { planets: (f) => agregarPlaneta(f) };
+  if (!DIOS) { tablas.events = poderRemoto; tablas.records = muerteRemota; }
+  cargarPlanetas(m.db);
+  // También en cada (re)conexión; "vistos" evita repetidos.
+  m.escuchar(tablas, () => cargarPlanetas(m.db));
+}
+conectar().catch((err) => log('sin conexión con Supabase', err));
 
 // ---------- QR ----------
 
@@ -366,6 +582,7 @@ function bucle(ms) {
   }
   if (acumulado > DT) acumulado = 0; // equipo muy lento: prefiere ir lento a trabarse
 
+  soltarMeteoritos();
   procesarEventos();
   anotarEstelas(dt);
   dibujar(ms / 1000, dt);

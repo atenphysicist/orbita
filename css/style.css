@@ -25,6 +25,8 @@ body.cosmos {
   -webkit-tap-highlight-color: transparent;
 }
 
+#cielo { touch-action: none; }
+
 #fondo, #cielo {
   position: absolute;
   inset: 0;
