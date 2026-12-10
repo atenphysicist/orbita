@@ -16,11 +16,11 @@ Deja abierta **una sola** pantalla en `#dios`: es la que registra las muertes, g
 
 1. **Escanea** el QR, ponle nombre a tu planeta y elige un color.
 2. **Lánzalo** como una honda: toca el mapa, arrastra hacia atrás y suelta. La línea punteada muestra si quedará en órbita, caerá al sol o se perderá en el espacio.
-3. **Hazlo vivir** en la zona habitable (el anillo verde). Con 10 s seguidos aparece 🌊 agua; con 20 s, 🦠 microbios; con 35 s, 🌿 plantas; con 50 s, 🐾 animales. Si sale por mucho rato, pierde la vida.
-4. **Esquiva** con 🚀 Impulso, una vez cada 5 segundos.
-5. Cuando muera, el celular explica la ciencia de lo que pasó, y puedes **reencarnar**.
+3. **Viaja** con la ventana en vivo: 🌫️ Nebulosa, ☄️ Cinturón de asteroides, 🌱 Zona habitable (si te quedas evoluciona la vida: 🌊 → 🦠 → 🌿 → 🐾) y 🌀 un cometa cada 30 s. Cada zona te enseña un dato científico.
+4. **Desvíate:** arrastra desde tu planeta y suelta, una vez cada 4 segundos.
+5. Si sales de la pantalla grande, tu planeta muere. El celular explica qué pasó y puedes **reencarnar**.
 
-Quien maneja `#dios` puede desatar una 💥 supernova, abrir un 🕳️ agujero negro, lanzar ☄️ meteoritos o dar una ✨ bendición.
+Quien maneja `#dios` puede desatar una 💥 supernova, abrir un 🕳️ agujero negro, lanzar ☄️ meteoritos o poner 🌌 orden cósmico.
 
 ## Cómo usa Supabase
 
@@ -38,10 +38,11 @@ Quien maneja `#dios` puede desatar una 💥 supernova, abrir un 🕳️ agujero 
 
   | Canal | Evento | Sentido |
   |---|---|---|
-  | `orbita` | `impulse` | Del celular a la pantalla grande |
+  | `orbita` | `pos` | Posiciones en vivo, de la pantalla grande a los celulares |
+  | `orbita-impulso` | `impulse` | Del celular a la pantalla grande |
   | `orbita-vida-<id>` | `life` | De la pantalla grande al dueño del planeta |
 
-  Los celulares envían por HTTP, sin suscribirse a `orbita`. Así nadie recibe los impulsos de los demás y se gastan muchos menos mensajes.
+  Los celulares envían por HTTP, sin suscribirse a `orbita-impulso`. Así nadie recibe los impulsos de los demás y se gastan muchos menos mensajes.
 
 ## Por dentro
 
