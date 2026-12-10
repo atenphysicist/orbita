@@ -125,14 +125,20 @@ const simular = (m, s) => { for (let i = 0, n = Math.round(s / DT); i < n; i++) 
   simular(g, 13);
   ok(g.agujeros.length === 0, 'agujero negro: se cierra a los 15 s');
 
-  const b = new Mundo();
-  for (let i = 0; i < 4; i++) b.agregar({ x: 150 + i * 80, y: 0, vx: 100, vy: i % 2 ? 60 : -60 });
-  b.meteorito(0, 900);
-  b.bendecir();
-  ok(b.cuerpos.length === 4, 'bendición: limpia las rocas');
-  simular(b, 1);
-  const rs = b.cuerpos.map((c) => Math.hypot(c.x, c.y));
-  ok(rs.length === 4 && rs.every((r, i) => Math.abs(r - (150 + i * 80)) < 3), 'bendición: órbitas circulares');
+  for (const n of [1, 6, 11, 40]) {
+    const b = new Mundo();
+    b.limites = { x: 667, y: 500 };
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4, r = 100 + (i * 61) % 390;
+      b.agregar({ x: r * Math.cos(a), y: r * Math.sin(a), vx: i % 2 ? 90 : -60, vy: i * 5 });
+    }
+    b.meteorito(0, 900);
+    b.ordenar();
+    ok(b.cuerpos.some((c) => c.meteorito), `orden cósmico (${n}): solo reordena, no borra rocas`);
+    b.quitar((c) => c.meteorito);
+    simular(b, 30);
+    ok(b.cuerpos.length === n, `orden cósmico (${n}): nadie muere en 30 s`);
+  }
 
   const l = new Mundo();
   for (let i = 0; i < MAX_CUERPOS; i++) l.agregar({ x: 100 + i * 20, y: 0, vx: 0, vy: 0 });

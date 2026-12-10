@@ -502,10 +502,10 @@ const PODERES = {
   },
   meteors: () => { lluvia = { hasta: mundo.t + 6, proximo: mundo.t, angulo: Math.random() * TAU }; },
   blessing: () => {
-    lluvia = null;
-    mundo.bendecir();
+    mundo.ordenar();
+    for (const c of mundo.cuerpos) if (!c.escombro) c.estela = []; // sin rayas por el salto
     destello(0, 0, '#ffe9a8', 620);
-    for (const c of mundo.cuerpos) destello(c.x, c.y, '#fff1c9', 45);
+    for (const c of mundo.cuerpos) if (!c.escombro) destello(c.x, c.y, '#fff1c9', 45);
   },
 };
 
@@ -513,7 +513,7 @@ const NOTICIA_PODER = {
   supernova: '💥 Dios desató una Supernova',
   blackhole: '🕳️ Dios abrió un agujero negro',
   meteors: '☄️ Dios lanzó una lluvia de meteoritos',
-  blessing: '✨ Dios bendijo el cosmos',
+  blessing: '🌌 Dios puso Orden cósmico',
 };
 
 // Poder que llega desde otra pantalla
@@ -594,7 +594,7 @@ function montarPoderes() {
     ['supernova', '💥 Supernova', 'Toca el planeta que va a explotar'],
     ['blackhole', '🕳️ Agujero negro', 'Toca dónde abrir el agujero negro'],
     ['meteors', '☄️ Meteoritos'],
-    ['blessing', '✨ Bendición'],
+    ['blessing', '🌌 Orden cósmico'],
   ]) {
     const b = document.createElement('button');
     b.dataset.tipo = tipo;

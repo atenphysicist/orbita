@@ -213,20 +213,34 @@ export class Mundo {
     });
   }
 
-  // Calma todo: sin agujeros ni rocas, y cada planeta queda en órbita circular.
-  bendecir() {
-    this.agujeros = [];
-    this.cuerpos = this.cuerpos.filter((c) => !c.escombro);
-    this.sucio = true;
-    for (const c of this.cuerpos) {
-      const d = Math.hypot(c.x, c.y) || 1;
-      // muy pegado al sol no se puede salvar ahí mismo: se aleja un poco
-      const r = Math.max(d, R_SOL + c.r + 30);
-      c.x *= r / d; c.y *= r / d;
-      const giro = c.x * c.vy - c.y * c.vx < 0 ? -1 : 1; // conserva su sentido
-      const v = velocidadCircular(r) * giro;
-      c.vx = (-v * c.y) / r; c.vy = (v * c.x) / r;
+  // Orden cósmico: cada planeta pasa a una órbita circular propia, todos hacia el mismo lado.
+  ordenar() {
+    const MIN = 110, MAX = 460, PASO = 34; // dentro de la pantalla y sin rozarse
+    const ps = this.cuerpos.filter((c) => !c.escombro)
+      .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+    const n = ps.length, carriles = Math.floor((MAX - MIN) / PASO) + 1;
+    const poner = (c, r, a) => {
+      const v = velocidadCircular(r);
+      c.x = r * Math.cos(a); c.y = r * Math.sin(a);
+      c.vx = -v * Math.sin(a); c.vy = v * Math.cos(a);
+    };
+    const angulo = (c) => Math.atan2(c.y, c.x);
+
+    if (n <= carriles) {
+      // Caben de a uno: cada cual queda lo más cerca posible de donde estaba
+      const rs = ps.map((c) => Math.min(MAX, Math.max(MIN, Math.hypot(c.x, c.y))));
+      for (let i = 1; i < n; i++) rs[i] = Math.max(rs[i], rs[i - 1] + PASO);
+      for (let i = n - 1; i >= 0; i--) rs[i] = Math.min(rs[i], i === n - 1 ? MAX : rs[i + 1] - PASO);
+      ps.forEach((c, i) => poner(c, rs[i], angulo(c)));
+    } else {
+      // Son muchos: comparten carril, repartidos en partes iguales
+      for (let k = 0; k < carriles; k++) {
+        const grupo = ps.filter((_, i) => Math.floor((i * carriles) / n) === k);
+        const base = angulo(grupo[0]);
+        grupo.forEach((c, j) => poner(c, MIN + k * PASO, base + (j * 2 * Math.PI) / grupo.length));
+      }
     }
+    this.sucio = true;
   }
 
   energia() {

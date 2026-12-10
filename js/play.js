@@ -491,7 +491,7 @@ $('reencarnar').onclick = () => {
 const AVISOS = {
   blackhole: ['¡Se abrió un agujero negro! Durará 15 segundos', 'malo'],
   meteors: ['¡Lluvia de meteoritos! Cruza los dedos', 'malo'],
-  blessing: ['Bendición: tu órbita quedó estable', 'bueno'],
+  blessing: ['🌌 Orden cósmico: ahora orbitas en un círculo perfecto', 'bueno'],
 };
 
 function alPoder(ev) {
