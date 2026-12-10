@@ -1,6 +1,7 @@
 // Correr con: node test-physics.js
 import { Mundo, velocidadCircular, planetasDePrueba, radioDeMasa, DT, MAX_CUERPOS, trayectoria } from './js/physics.js';
 import { avanzarVida, explicar } from './js/vida.js';
+import { zonasEn, posicionCometa, NEBULOSA, ZONAS } from './js/zonas.js';
 
 let fallas = 0;
 function ok(cond, texto) {
@@ -152,6 +153,15 @@ const simular = (m, s) => { for (let i = 0, n = Math.round(s / DT); i < n; i++) 
 ok(['cayó al sol', 'Se perdió en el espacio', 'explotó en una supernova', 'se lo tragó un agujero negro',
   'se fusionó con otro planeta', 'el cosmos se llenó y salió el más antiguo'].every((c) => explicar(c))
   && new Set(['cayó al sol', 'se fusionó con Girasol'].map(explicar)).size === 2, 'cada muerte tiene su explicación');
+
+// 10. Zonas del viaje cósmico
+{
+  ok(zonasEn(220, 0).join() === 'habitable' && zonasEn(0, 365).join() === 'asteroides'
+    && zonasEn(NEBULOSA.x, NEBULOSA.y).join() === 'nebulosa' && zonasEn(300, 0).length === 0
+    && zonasEn(300, 0, { x: 310, y: 0 }).join() === 'cometa', 'zonas: detecta las cuatro');
+  ok(!posicionCometa(5) && posicionCometa(15) && !posicionCometa(25) && posicionCometa(45), 'cometa: cruza cada 30 s');
+  ok(Object.values(ZONAS).every((z) => z.datos.length === 3), 'cada zona tiene sus datos');
+}
 
 console.log(fallas ? `\n${fallas} prueba(s) fallaron` : '\nTodo OK');
 process.exit(fallas ? 1 : 0);

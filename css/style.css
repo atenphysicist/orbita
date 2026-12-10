@@ -303,6 +303,30 @@ body.movil {
 .barra { height: 16px; border-radius: 8px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
 .barra i { display: block; height: 100%; width: 100%; background: var(--sol); }
 
+#tarjeta {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: calc(env(safe-area-inset-bottom) + 92px);
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 16px 18px 18px;
+  border: 2px solid var(--z, #6bffa8);
+  border-radius: 22px;
+  background: rgba(10, 15, 38, 0.94);
+  box-shadow: 0 0 34px -6px var(--z, #6bffa8);
+  opacity: 0;
+  transform: translateY(60px) scale(0.85);
+  transition: transform 0.4s cubic-bezier(0.2, 1.5, 0.4, 1), opacity 0.25s;
+  pointer-events: none;
+}
+#tarjeta.visible { opacity: 1; transform: none; }
+#tarjeta span { display: block; font-size: 40px; line-height: 1.1; }
+#tarjeta.visible span { animation: brincar 0.8s 0.2s; }
+#tarjeta strong { display: block; margin: 4px 0; font-size: 20px; color: var(--z, #6bffa8); }
+#tarjeta p { font-size: 18px; line-height: 1.35; }
+@keyframes brincar { 30% { transform: translateY(-14px) rotate(-8deg); } 60% { transform: none; } 80% { transform: translateY(-5px); } }
+
 .sabias {
   padding: 18px 20px;
   border-radius: 20px;

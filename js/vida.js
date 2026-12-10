@@ -1,6 +1,6 @@
 // Zona habitable y evolución de la vida. Sin DOM: se puede probar con node.
 
-export const ZONA = { min: 190, max: 310 };
+export const ZONA = { min: 170, max: 270 };
 const PACIENCIA = 6; // segundos fuera de la zona antes de perder la vida
 
 // La posición en la lista es la etapa; 0 = sin vida.

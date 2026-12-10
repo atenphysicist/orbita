@@ -1,6 +1,7 @@
 // Celular: crear un planeta, lanzarlo como honda y seguir su vida.
 import { db, entrar, escuchar, emitir, oir, cerrar } from './db.js?v=3';
-import { ZONA, ETAPAS, explicar } from './vida.js?v=3';
+import { ETAPAS, explicar } from './vida.js?v=3';
+import { ZONAS, zonasEn, dibujarZonas } from './zonas.js?v=3';
 import { Vista } from './vista.js?v=3';
 import { R_SOL, trayectoria } from './physics.js?v=3';
 
@@ -197,17 +198,7 @@ function dibujarMapa() {
   ctx.lineWidth = 2;
   for (const r of [R_MIN, 220, 350, R_MAX]) { circulo(0, 0, r); ctx.stroke(); }
 
-  // Zona habitable
-  ctx.fillStyle = 'rgba(80,255,150,0.1)';
-  ctx.beginPath();
-  ctx.arc(0, 0, ZONA.max, 0, TAU);
-  ctx.arc(0, 0, ZONA.min, 0, TAU, true);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(140,255,190,0.75)';
-  ctx.font = '600 30px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('zona habitable', 0, -(ZONA.min + ZONA.max) / 2);
+  dibujarZonas(ctx, 0, 28);
 
   // Sol
   const g = ctx.createRadialGradient(0, 0, R_SOL * 0.6, 0, 0, R_SOL * 4);
@@ -293,6 +284,7 @@ function mostrarVida() {
   tic();
   mostrarEtapa();
   ir('p-vida');
+  olvidarTarjetas();
   cargarDesvio(true);
   abrirCanales();
 }
@@ -311,7 +303,8 @@ function animar() {
   animando = true;
   requestAnimationFrame(function cuadro(ms) {
     if ($('p-vida').hidden || !mio) { animando = false; return; }
-    vista.dibujar(ms / 1000, mio, apunte && { ...apunte, listo: !recargando });
+    const pos = vista.dibujar(ms / 1000, mio, apunte && { ...apunte, listo: !recargando });
+    if (pos) revisarZonas(pos, ms);
     requestAnimationFrame(cuadro);
   });
 }
@@ -326,6 +319,50 @@ async function conocer(ids) {
   const { data, error } = await db.from('planets').select('id, name, color').in('id', faltan);
   if (error) { faltan.forEach((id) => pedidos.delete(id)); return; }
   data.forEach((p) => vista.saber(p));
+}
+
+// Tarjetas con datos: de a una, y las que llegan mientras tanto esperan su turno
+let cola = [], relojTarjeta = null;
+
+function tarjeta(t) {
+  if (cola.length < 2) cola.push(t);
+  if (!relojTarjeta) siguienteTarjeta();
+}
+function siguienteTarjeta() {
+  const t = cola.shift();
+  if (!t) { relojTarjeta = null; return; }
+  $('tarjeta-emoji').textContent = t.emoji;
+  $('tarjeta-titulo').textContent = t.titulo;
+  $('tarjeta-texto').textContent = t.texto;
+  $('tarjeta').style.setProperty('--z', t.color);
+  $('tarjeta').classList.add('visible');
+  relojTarjeta = setTimeout(() => {
+    $('tarjeta').classList.remove('visible');
+    relojTarjeta = setTimeout(siguienteTarjeta, 400);
+  }, 7000);
+}
+function olvidarTarjetas() {
+  clearTimeout(relojTarjeta);
+  relojTarjeta = null;
+  cola = [];
+  misZonas = [];
+  vistas = {};
+  $('tarjeta').classList.remove('visible');
+}
+
+// Mi celular conoce mi posición: detecta solo en qué zona estoy
+let misZonas = [], vistas = {};
+const turno = {}; // qué dato toca en cada zona
+function revisarZonas({ x, y }, ms) {
+  const zonas = zonasEn(x, y, vista.cometa);
+  for (const id of zonas) {
+    if (misZonas.includes(id) || ms - (vistas[id] ?? -1e9) < 20000) continue;
+    vistas[id] = ms;
+    const z = ZONAS[id], n = (turno[id] = (turno[id] ?? -1) + 1);
+    vibrar(60);
+    tarjeta({ emoji: z.emoji, titulo: z.nombre, texto: z.datos[n % z.datos.length], color: z.color });
+  }
+  misZonas = zonas;
 }
 
 let sinVerme = 0;
@@ -358,8 +395,9 @@ async function abrirCanales() {
     guardar();
     mostrarEtapa();
     vibrar(stage ? [60, 60, 60] : 150);
-    if (stage) avisar(`${ETAPAS[stage].emoji} ¡Apareció: ${ETAPAS[stage].nombre}!`, 'bueno');
-    else avisar('Tu planeta salió de la zona verde y perdió la vida', 'malo');
+    const e = ETAPAS[stage];
+    if (e) tarjeta({ emoji: e.emoji, titulo: `¡Tu planeta tiene ${e.nombre}!`, texto: e.dato, color: '#6bffa8' });
+    else avisar('Tu planeta salió de la zona habitable y perdió la vida', 'malo');
   }));
 }
 
@@ -428,6 +466,7 @@ function morir(record) {
 
 function mostrarFin() {
   apunte = null;
+  olvidarTarjetas();
   cerrarCanales();
   const { survived_seconds: s, cause } = mio.record;
   $('bola-fin').style.setProperty('--c', mio.color);

@@ -1,6 +1,7 @@
 // Pantalla grande de ÓRBITA: dibuja el cosmos y corre la simulación.
 import { bigBang } from './bigbang.js?v=3';
-import { ZONA, ETAPAS, avanzarVida } from './vida.js?v=3';
+import { ETAPAS, avanzarVida } from './vida.js?v=3';
+import { ZONAS, zonasEn, posicionCometa, dibujarZonas, dibujarCometa } from './zonas.js?v=3';
 import { Mundo, DT, R_SOL, R_AGUJERO, planetasDePrueba } from './physics.js?v=3';
 
 const DIOS = location.hash === '#dios';
@@ -249,6 +250,38 @@ function procesarEventos() {
   }
 }
 
+// ---------- Viaje cósmico ----------
+
+let cometa = null;   // {x, y} mientras cruza
+let carteles = [];
+
+function recorrerZonas(dt) {
+  cometa = posicionCometa(mundo.t, Math.hypot(W, H) / 2 / escala + 60);
+  for (const c of mundo.cuerpos) {
+    if (c.id == null) continue;
+    const zonas = zonasEn(c.x, c.y, cometa);
+    for (const id of zonas) if (!c.zonas?.includes(id)) entrarAZona(c, id);
+    c.zonas = zonas;
+    // Golpes suaves dentro del cinturón, uno cada 2,5 s en promedio
+    if (DIOS && zonas.includes('asteroides') && Math.random() < dt / 2.5) {
+      const a = Math.random() * TAU, dv = 5 + Math.random() * 8;
+      c.vx += dv * Math.cos(a);
+      c.vy += dv * Math.sin(a);
+      destello(c.x, c.y, '#e0b98a', 32);
+    }
+  }
+}
+
+function entrarAZona(c, id) {
+  const visto = (c.visto ??= {});
+  if (mundo.t - (visto[id] ?? -1e9) < 20) return; // que no se repita a cada vuelta
+  visto[id] = mundo.t;
+  const z = ZONAS[id];
+  destello(c.x, c.y, z.color, 110);
+  carteles.push({ c, texto: `${z.emoji} ${c.nombre}`, color: z.color, t: 0 });
+  noticia(`${z.emoji} ${c.nombre} ${z.entro}`);
+}
+
 // ---------- Vida ----------
 
 function evolucionar(dt) {
@@ -320,22 +353,6 @@ function sprite(img, x, y, r, ang = 0) {
   ctx.restore();
 }
 
-function dibujarZona() {
-  ctx.fillStyle = 'rgba(80,255,150,0.07)';
-  ctx.beginPath();
-  ctx.arc(0, 0, ZONA.max, 0, TAU);
-  ctx.arc(0, 0, ZONA.min, 0, TAU, true);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(80,255,150,0.28)';
-  ctx.lineWidth = 1.5;
-  for (const r of [ZONA.min, ZONA.max]) { ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); }
-  ctx.font = '600 15px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(140,255,190,0.6)';
-  ctx.fillText('ZONA HABITABLE', 0, -ZONA.max + 16);
-}
-
 function dibujarSol(t) {
   const pulso = 1 + 0.03 * Math.sin(t * 1.7) + 0.015 * Math.sin(t * 4.1);
   ctx.globalCompositeOperation = 'lighter';
@@ -399,7 +416,7 @@ function dibujar(t, dt) {
   dibujarEstrellas(t);
 
   ctx.setTransform(escala, 0, 0, escala, cx, cy);
-  dibujarZona();
+  dibujarZonas(ctx, t);
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
   const tramos = mundo.cuerpos.length > 50 ? 4 : 10;
@@ -408,6 +425,7 @@ function dibujar(t, dt) {
 
   dibujarSol(t);
   dibujarAgujeros(t);
+  if (cometa) dibujarCometa(ctx, cometa);
 
   ctx.globalCompositeOperation = 'lighter';
   for (const c of mundo.cuerpos) sprite(spritesDe(c.color).halo, c.x, c.y, c.r * 3);
@@ -429,6 +447,26 @@ function dibujar(t, dt) {
   }
 
   dibujarEfectos(dt);
+  dibujarCarteles(dt);
+}
+
+// Nombre grande sobre el planeta que acaba de entrar a una zona
+function dibujarCarteles(dt) {
+  carteles = carteles.filter((k) => (k.t += dt) < 2.5 && !k.c.muerto);
+  ctx.font = '700 28px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (const { c, texto, color, t } of carteles) {
+    ctx.globalAlpha = Math.min(1, (2.5 - t) * 1.5);
+    const medio = ctx.measureText(texto).width / 2 + 10, tope = W / 2 / escala - medio;
+    const x = Math.max(-tope, Math.min(tope, c.x));
+    const y = Math.max(30 - H / 2 / escala, c.y - c.r - 26 - t * 8);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(3,5,13,0.8)';
+    ctx.strokeText(texto, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(texto, x, y);
+  }
+  ctx.globalAlpha = 1;
 }
 
 // ---------- Contador ----------
@@ -602,6 +640,7 @@ function enviarPosiciones(ms) {
   tPos = ms;
   const m = { t: Math.round(ms) / 1000, p, l: [Math.round(mundo.limites.x), Math.round(mundo.limites.y)] };
   if (mundo.agujeros.length) m.h = mundo.agujeros.flatMap((h) => [Math.round(h.x), Math.round(h.y)]);
+  if (cometa) m.k = [Math.round(cometa.x), Math.round(cometa.y)];
   transmitir('pos', m);
 }
 
@@ -701,6 +740,7 @@ function bucle(ms) {
   if (acumulado > DT) acumulado = 0; // equipo muy lento: prefiere ir lento a trabarse
 
   evolucionar(mundo.t - tAntes);
+  recorrerZonas(mundo.t - tAntes);
   tAntes = mundo.t;
   soltarMeteoritos();
   procesarEventos();

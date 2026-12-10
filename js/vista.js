@@ -1,7 +1,7 @@
 // Ventana en vivo del celular: el cosmos centrado en mi planeta.
 // Recibe pocas posiciones por segundo y las suaviza.
 import { R_SOL } from './physics.js?v=3';
-import { ZONA } from './vida.js?v=3';
+import { dibujarZonas, dibujarCometa } from './zonas.js?v=3';
 
 const TAU = Math.PI * 2;
 const ANCHO = 760;          // unidades del mundo en el lado corto del celular
@@ -57,7 +57,11 @@ export class Vista {
     else this.desfase += (d - this.desfase) * 0.05;
 
     this.agujeros = m.h ?? [];
-    this.cometa = m.k ? { x: m.k[0], y: m.k[1] } : null;
+    if (m.k) { // el cometa usa el mismo suavizado que los planetas
+      this.cometa ??= { muestras: [] };
+      this.cometa.muestras.push({ t: m.t, x: m.k[0], y: m.k[1] });
+      if (this.cometa.muestras.length > 5) this.cometa.muestras.shift();
+    } else this.cometa = null;
     if (m.l) this.limites = { x: m.l[0], y: m.l[1] };
 
     const presentes = new Set(), nuevos = [];
@@ -117,6 +121,7 @@ export class Vista {
         if (p.estela.length > PUNTOS_ESTELA * 2) p.estela.splice(0, 2);
       }
     }
+    if (this.cometa) [this.cometa.x, this.cometa.y] = this.ubicar(this.cometa, t);
     const miId = String(yo.id), mio = this.planetas.get(miId);
     if (mio) this.camara = { x: mio.x, y: mio.y };
     const cam = this.camara ?? { x: 0, y: -300 };
@@ -137,6 +142,7 @@ export class Vista {
     const e = this.escala;
     g.setTransform(e, 0, 0, e, W / 2 - cam.x * e, H / 2 - cam.y * e);
     this.mundo(seg);
+    if (this.cometa) dibujarCometa(g, this.cometa);
 
     for (const [id, p] of this.planetas) if (id !== miId) this.planeta(p, this.info.get(id), 10);
     if (mio) this.planeta(mio, { name: '', color: colorSeguro(yo.color) }, 15);
@@ -152,13 +158,9 @@ export class Vista {
     return mio ? { x: mio.x, y: mio.y } : null;
   }
 
-  mundo() {
+  mundo(seg) {
     const g = this.g;
-    g.fillStyle = 'rgba(80,255,150,0.09)';
-    g.beginPath();
-    g.arc(0, 0, ZONA.max, 0, TAU);
-    g.arc(0, 0, ZONA.min, 0, TAU, true);
-    g.fill();
+    dibujarZonas(g, seg, 22);
 
     // Borde de la pantalla grande: cruzarlo es morir
     if (this.limites) {
