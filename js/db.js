@@ -1,0 +1,55 @@
+// Conexión única con Supabase.
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+export const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const log = (...a) => console.log('[ORBITA]', ...a);
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Sesión anónima; se guarda en el navegador y se reutiliza. Reintenta hasta lograrlo.
+let sesion = null;
+export function entrar(alFallar = () => {}) {
+  return (sesion ??= (async () => {
+    for (let i = 0; ; i++) {
+      try {
+        const { data } = await db.auth.getSession();
+        if (data.session) return data.session.user;
+        const { data: nuevo, error } = await db.auth.signInAnonymously();
+        if (error) throw error;
+        log('sesión anónima lista');
+        return nuevo.user;
+      } catch (err) {
+        log('no pude iniciar sesión, reintento', err.message);
+        alFallar(err);
+        await esperar(Math.min(2000 * 2 ** i, 15000) + Math.random() * 1000);
+      }
+    }
+  })());
+}
+
+// Inserta una fila reintentando; devuelve el error final o null.
+export async function insertar(tabla, fila, intentos = 3) {
+  let error = null;
+  for (let i = 0; i < intentos; i++) {
+    ({ error } = await db.from(tabla).insert(fila));
+    if (!error) return null;
+    log(`error al guardar en ${tabla}:`, error.message);
+    await esperar(800 * (i + 1));
+  }
+  return error;
+}
+
+// Escucha los INSERT de varias tablas: { planets: fn, events: fn }.
+// alConectar se llama en cada (re)conexión, para ponerse al día con lo perdido.
+export function escuchar(tablas, alConectar = () => {}) {
+  const canal = db.channel('orbita-' + Math.random().toString(36).slice(2));
+  for (const [table, fn] of Object.entries(tablas)) {
+    canal.on('postgres_changes', { event: 'INSERT', schema: 'public', table }, (m) => fn(m.new));
+  }
+  canal.subscribe((estado, err) => {
+    log('realtime:', estado, err?.message ?? '');
+    if (estado === 'SUBSCRIBED') alConectar();
+  });
+  return canal;
+}
