@@ -1,4 +1,5 @@
 // Pantalla grande de ÓRBITA: dibuja el cosmos y corre la simulación.
+import { bigBang } from './bigbang.js?v=2';
 import { ZONA, ETAPAS, avanzarVida } from './vida.js?v=2';
 import { Mundo, DT, R_SOL, R_AGUJERO, planetasDePrueba } from './physics.js?v=2';
 
@@ -182,6 +183,7 @@ function pintarFondo() {
 
 window.addEventListener('resize', ajustar);
 ajustar();
+bigBang(titilantes, W, H);
 
 // ---------- Efectos ----------
 
