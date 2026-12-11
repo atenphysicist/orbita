@@ -1,7 +1,7 @@
 // Ventana en vivo del celular: el cosmos centrado en mi planeta.
 // Recibe pocas posiciones por segundo y las suaviza.
-import { R_SOL } from './physics.js?v=5';
-import { dibujarZonas, dibujarCometa } from './zonas.js?v=5';
+import { R_SOL } from './physics.js?v=6';
+import { dibujarZonas, dibujarCometa } from './zonas.js?v=6';
 
 const TAU = Math.PI * 2;
 const ANCHO = 760;          // unidades del mundo en el lado corto del celular

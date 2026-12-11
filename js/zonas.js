@@ -1,6 +1,6 @@
 // Las 4 zonas del viaje cósmico: dónde están, qué enseñan y cómo se dibujan.
 // Las usan la pantalla grande y el celular.
-import { ZONA } from './vida.js?v=5';
+import { ZONA } from './vida.js?v=6';
 
 const TAU = Math.PI * 2;
 export const NEBULOSA = { x: 420, y: -270, r: 120 };

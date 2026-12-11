@@ -379,3 +379,19 @@ body.movil {
   5%, 80% { opacity: 1; transform: none; }
   100% { opacity: 0; }
 }
+
+/* ---------- Salón de la fama ---------- */
+#fama {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 3vmin);
+  right: calc(env(safe-area-inset-right) + 3vmin);
+  max-width: min(34vw, 420px);
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: rgba(3, 5, 13, 0.55);
+  font-size: clamp(13px, 1.9vmin, 22px);
+  pointer-events: none;
+}
+#fama h2 { margin-bottom: 4px; font-size: 1.1em; color: var(--sol); }
+#fama ol { padding-left: 1.4em; }
+#fama li { line-height: 1.4; overflow-wrap: anywhere; }

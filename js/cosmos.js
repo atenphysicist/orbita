@@ -1,8 +1,8 @@
 // Pantalla grande de ÓRBITA: dibuja el cosmos y corre la simulación.
-import { bigBang } from './bigbang.js?v=5';
-import { ETAPAS, avanzarVida } from './vida.js?v=5';
-import { ZONAS, zonasEn, posicionCometa, dibujarZonas, dibujarCometa } from './zonas.js?v=5';
-import { Mundo, DT, R_SOL, R_AGUJERO, planetasDePrueba } from './physics.js?v=5';
+import { bigBang } from './bigbang.js?v=6';
+import { ETAPAS, avanzarVida, edadCosmica } from './vida.js?v=6';
+import { ZONAS, zonasEn, posicionCometa, dibujarZonas, dibujarCometa } from './zonas.js?v=6';
+import { Mundo, DT, R_SOL, R_AGUJERO, planetasDePrueba } from './physics.js?v=6';
 
 const DIOS = location.hash === '#dios';
 window.addEventListener('hashchange', () => location.reload());
@@ -648,6 +648,29 @@ function enviarPosiciones(ms) {
 
 
 
+// Salón de la fama: los 5 que más vivieron
+let fama = [];
+
+function sumarFama(filas) {
+  const porId = new Map([...fama, ...filas].map((r) => [String(r.id), r]));
+  fama = [...porId.values()]
+    .filter((r) => Number.isFinite(Number(r.survived_seconds)))
+    .sort((a, b) => b.survived_seconds - a.survived_seconds)
+    .slice(0, 5);
+  $('fama-lista').replaceChildren(...fama.map((r) => {
+    const li = document.createElement('li');
+    li.textContent = `${String(r.name ?? '').slice(0, 20)} — ${edadCosmica(r.survived_seconds)}`;
+    return li;
+  }));
+  $('fama').hidden = !fama.length;
+}
+
+async function cargarFama(db) {
+  const { data, error } = await db.from('records').select().order('survived_seconds', { ascending: false }).limit(5);
+  if (error) log('no pude cargar el salón de la fama', error.message);
+  else sumarFama(data);
+}
+
 async function cargarPlanetas(db) {
   const [p, r] = await Promise.all([
     db.from('planets').select().order('created_at', { ascending: false }).limit(150),
@@ -662,7 +685,7 @@ async function cargarPlanetas(db) {
 
 async function conectar() {
   // Import dinámico: si falla el CDN, el cosmos se sigue viendo.
-  const m = await import('./db.js?v=5');
+  const m = await import('./db.js?v=6');
   ({ entrar, insertar, emitir } = m);
   if (DIOS) montarPoderes();
   await entrar();
@@ -672,12 +695,14 @@ async function conectar() {
       if (c) noticia(`🪐 ${c.nombre} plantó su planeta`);
     },
   };
-  if (!DIOS) { tablas.events = poderRemoto; tablas.records = muerteRemota; }
+  tablas.records = (r) => { sumarFama([r]); if (!DIOS) muerteRemota(r); };
+  if (!DIOS) tablas.events = poderRemoto;
   m.oir('orbita-impulso', 'impulse', impulsar);
   if (DIOS) transmitir = m.transmisor('orbita');
   cargarPlanetas(m.db);
+  cargarFama(m.db);
   // También en cada (re)conexión; "vistos" evita repetidos.
-  m.escuchar(tablas, () => cargarPlanetas(m.db));
+  m.escuchar(tablas, () => { cargarPlanetas(m.db); cargarFama(m.db); });
 }
 conectar().catch((err) => log('sin conexión con Supabase', err));
 

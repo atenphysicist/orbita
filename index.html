@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#03050d">
   <title>ÓRBITA</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./css/style.css?v=5">
+  <link rel="stylesheet" href="./css/style.css?v=6">
 </head>
 <body class="cosmos">
   <canvas id="fondo"></canvas>
@@ -19,6 +19,11 @@
 
   <div id="noticias" aria-live="polite"></div>
 
+  <section id="fama" hidden>
+    <h2>🏆 Salón de la fama</h2>
+    <ol id="fama-lista"></ol>
+  </section>
+
   <aside class="invitacion">
     <canvas id="qr" role="img" aria-label="Código QR para plantar tu planeta"></canvas>
     <p>Escanea y planta tu planeta</p>
@@ -29,6 +34,6 @@
     <p>Hace 13.800 millones de años…</p>
   </div>
 
-  <script type="module" src="./js/cosmos.js?v=5"></script>
+  <script type="module" src="./js/cosmos.js?v=6"></script>
 </body>
 </html>
