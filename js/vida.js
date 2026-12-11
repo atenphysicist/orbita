@@ -45,3 +45,9 @@ export function explicar(causa = '') {
   if (/^se fusionó/.test(causa)) return EXPLICACIONES[4][1];
   return EXPLICACIONES.find(([clave]) => causa.includes(clave))?.[1] ?? '';
 }
+
+// Tiempo cósmico: 1 segundo real = 10 millones de años.
+export function edadCosmica(segundos) {
+  const m = Math.max(0, Math.floor(segundos)) * 10;
+  return `${String(m).replace(/\B(?=(\d{3})+$)/g, '.')} millones de años`;
+}

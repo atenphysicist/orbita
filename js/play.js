@@ -1,9 +1,9 @@
 // Celular: crear un planeta, lanzarlo como honda y seguir su vida.
-import { db, entrar, escuchar, emitir, oir, cerrar } from './db.js?v=4';
-import { ETAPAS, explicar } from './vida.js?v=4';
-import { ZONAS, zonasEn, dibujarZonas } from './zonas.js?v=4';
-import { Vista } from './vista.js?v=4';
-import { R_SOL, trayectoria } from './physics.js?v=4';
+import { db, entrar, escuchar, emitir, oir, cerrar } from './db.js?v=5';
+import { ETAPAS, explicar, edadCosmica } from './vida.js?v=5';
+import { ZONAS, zonasEn, dibujarZonas } from './zonas.js?v=5';
+import { Vista } from './vista.js?v=5';
+import { R_SOL, trayectoria } from './physics.js?v=5';
 
 const log = (...a) => console.log('[ORBITA]', ...a);
 const $ = (id) => document.getElementById(id);
@@ -34,7 +34,6 @@ function avisar(texto, tipo = '', ms = 5000) {
 }
 
 const vibrar = (p) => { try { navigator.vibrate?.(p); } catch { /* iPhone no vibra */ } };
-const mss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function guardar() {
   try { localStorage.setItem(CLAVE, JSON.stringify(mio)); } catch { /* modo privado */ }
@@ -402,7 +401,7 @@ async function abrirCanales() {
 }
 
 function tic() {
-  if (mio && !mio.record) $('reloj').textContent = mss(Math.max(0, (Date.now() - mio.nacido) / 1000));
+  if (mio && !mio.record) $('reloj').textContent = `Tu planeta tiene ${edadCosmica((Date.now() - mio.nacido) / 1000)}`;
 }
 setInterval(tic, 500);
 
@@ -470,7 +469,7 @@ function mostrarFin() {
   cerrarCanales();
   const { survived_seconds: s, cause } = mio.record;
   $('bola-fin').style.setProperty('--c', mio.color);
-  $('fin-texto').textContent = `Tu planeta ${mio.name} vivió ${mss(s)} — ${cause}`;
+  $('fin-texto').textContent = `Tu planeta ${mio.name} vivió ${edadCosmica(s)} — ${cause}`;
   $('sabias-texto').textContent = explicar(cause);
   $('sabias').hidden = !$('sabias-texto').textContent;
   $('aviso').className = '';
